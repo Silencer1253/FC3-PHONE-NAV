@@ -1,0 +1,21 @@
+-- Base pose of the phone (centre of the front glass), metres and degrees,
+-- relative to the cockpit-shape origin: x + right, y + up, z + forward.
+-- Rotations use the F-15C DL / MiG-29S SA convention: {roll (in-plane), yaw,
+-- pitch}; positive pitch leans the top of the phone away from the pilot.
+-- scale 1.0 = an 80 x 165 mm phone in its case.
+-- From the Su-25A cockpit model of DCS 2.9 (Mods/aircraft/Su-25A/Cockpit/Shape/
+-- Cockpit_Su-25.EDM, new cockpit of 2026-12): portrait, below the ASP-17 sight
+-- head and in front of the sight body, as in the real-cockpit video
+-- BV1QG41157mD. The clamp ring of the holder sits on the lens tube of the gun
+-- camera at the right of the sight head (tube axis through x 0.6943,
+-- y -0.1246, z 0.0903 of the model, direction (-0.073, -0.223, 0.972),
+-- radius 13 mm). Against the cockpit of 0.2.0 - 0.6.0 (Cockpit_SU-25.edm) the
+-- sight and the camera sit 40.8 mm further forward and 22.7 mm higher; the
+-- pose moved by the same amount, so the back of the case is again 24 mm in
+-- front of the nearest part of the sight body. The glass faces the default eye
+-- (connector head_cpt, 0.095, 0.034, 0 in model axes) about 16 degrees off its
+-- normal.
+-- Fine-tune in the cockpit with the CAL page (saved to
+-- Saved Games/DCS/Config/SU25A_PHONE_calibration.lua), or override any field in
+-- Saved Games/DCS/Mods/tech/SU25A_PHONE/geometry_user.lua, e.g. return {x=0.03}
+return {x=0.0450,y=-0.2280,z=0.5925,roll=0.0,yaw=0.0,pitch=12.0,scale=1.0}

@@ -1,0 +1,147 @@
+-- Shared by the cockpit device and the phone page. Lengths in millimetres on
+-- the phone (multiplied by the phone scale when built); the screen centre is
+-- 0,0 with x to the right and y up. Map frame: x = east, y = north.
+local C={version="1.0.0"}
+
+-- Phone and screen (portrait, a 6.7-inch phone in a black case).
+C.screen={w=68,h=150,r=6.5}
+C.status={y0=69,y1=75}                -- status bar
+C.view={x0=-34,x1=34,y0=-49,y1=69}    -- map viewport
+C.panel={y0=-75,y1=-49}               -- bottom navigation panel
+C.view.h=C.view.y1-C.view.y0          -- 118 mm
+C.view.cy=(C.view.y0+C.view.y1)/2     -- 10 mm
+-- Ownship position on the screen: low in track-up (look ahead), centred in north-up.
+C.anchor_track=C.view.y0+0.27*C.view.h
+C.anchor_north=C.view.cy
+
+-- Zoom: kilometres shown over the viewport height.
+C.zooms={2.5,5,10,20,40,80,160}
+C.default_zoom=4
+-- Tiles: half a viewport high, 32 x 32 cells (33 x 33 terrain samples).
+C.tile_mm=C.view.h/2                  -- 59 mm on the screen at every zoom
+C.cells=32
+C.cell_mm=C.tile_mm/C.cells           -- 1.84 mm
+-- Contour base interval per zoom (m); doubled/stepped up per tile when too dense.
+C.contour_base={20,50,100,200,250,500,1000}
+C.contour_steps={1,2,2.5,5,10,20,25,50,100,200}   -- multiples of 10 m used when stepping up
+C.river_max_spacing=170               -- rivers only drawn with samples closer than this (m)
+-- Grid: line spacing chosen so that 3-7 lines cross the viewport width.
+C.grid_steps={250,500,1000,2000,5000,10000,20000,50000}
+
+-- Work per cockpit update (s of Lua time) for map building.
+C.budget=0.0025
+C.update_dt=0.05
+
+-- Element pools: page builds them, device fills them. Lengths and widths mm.
+--  square: map-aligned water squares, side = size * cell (+overlap)
+--  chord : fixed-length line (contours, shore)
+--  vp    : variable-length line, class S covers lengths S..2S with two meshes
+C.pools={
+    {id="WQ",kind="square",sizes={1,2,4,8,16,32},counts={420,180,90,44,24,28},color="WATER"},
+    {id="SH",kind="chord",length=2.6,width=0.42,count=360,color="SHORE",band=1.8,band_color="WATER"},
+    {id="CT",kind="chord",length=2.6,width=0.20,count=900,color="CONTOUR"},
+    {id="CI",kind="chord",length=2.6,width=0.40,count=220,color="CONTOUR_I"},
+    {id="GR",kind="vp",classes={25,75},counts={8,64},width=0.16,color="GRID"},
+    {id="RW",kind="vp",classes={0.6,1.8,5.4,16.2,48.6},counts={16,16,16,16,8},width=1.0,color="RUNWAY"},
+    {id="RT",kind="vp",classes={1.5,4.5,13.5,40.5,121.5},counts={16,16,16,16,16},width=0.75,color="ROUTE"},
+}
+C.towns_max=140        -- town dots
+C.town_labels=56       -- town name slots
+C.fields_max=40        -- airfield symbols + names
+C.wp_max=40            -- route waypoint markers
+C.label_cell={22,8}    -- town label declutter cell (mm)
+C.label_chars=18
+C.user_points=9        -- temporary points (mark, map cursor, coordinates): U1..U9
+C.cdi={half=16,x=4,y=-40.6}   -- course deviation bar: half width (mm), centre on the screen
+C.cursor_step=1.2      -- map cursor step (mm on the screen; 4 steps per update when held long)
+C.coord_slot=4.3       -- coordinate editor: width of a character slot (mm)
+-- Menu (main menu and point menus): rows, row height and title bar (mm), the
+-- top of the main menu and of the point menu on the screen (mm).
+C.menu={rows=16,row=5.6,title=5.6,main_top=67.5,point_top=1.0}
+function C.menu.row_y(i) return -C.menu.title-(i-0.5)*C.menu.row end
+
+-- Clicks on the screen (3D model only): a grid of click boxes, phone mm
+-- (screen centre 0, x right, y up). Column edges x, rows of cell mm down from
+-- top; the boxes are the connectors SU25PHONE-CLICK-n of the model
+-- (tools/build_phone_model.py, depth mm in front of the glass) and the
+-- elements of clickabledata.lua (device command and panel argument
+-- command + n, arg + n). The device turns a click into the key of what is
+-- shown under it. Columns follow the keypad (edges at +-9.75) and the
+-- buttons on the right (x 24..32.4).
+C.click={x={-34,-9.75,9.75,23.5,34},top=67.5,cell=2.8,rows=42,depth=1.0,command=32600,arg=3000}
+C.click.cols=#C.click.x-1
+-- Touch buttons (3D model, drawn by modes.lua, read by the device): the
+-- BACK / OK bar at the bottom of the map while a menu or a box is open (BACK
+-- over the left column, OK over the two right ones; clicks below zone), and
+-- the arrows of the map cursor (rows at y up and low; clicks in up_zone and
+-- low_zone, each tap moves the cursor step cursor steps).
+C.soft={y=-45.2,h=6.4,zone=-41.75}
+C.dpad={up=-20.2,low=-27.6,h=6.6,up_zone={-24.9,-16.5},low_zone={-31.9,-24.9},step=4}
+function C.click.centre(n)
+    local K=C.click
+    local col=(n-1)%K.cols+1
+    local row=math.floor((n-1)/K.cols)+1
+    return (K.x[col]+K.x[col+1])/2,K.top-(row-0.5)*K.cell,col,row
+end
+
+-- Colours (RGBA).
+C.colors={
+    PAPER={246,239,228,255}, WATER={163,203,232,255}, SHORE={52,118,190,255},
+    CONTOUR={196,140,92,255}, CONTOUR_I={170,110,62,255}, GRID={150,140,165,255},
+    RUNWAY={88,88,98,255}, ROUTE={214,32,44,255}, COURSE={196,38,186,255},
+    TOWN={240,196,86,255}, TOWN_EDGE={176,128,40,255}, TOWN_TEXT={44,38,32,255},
+    FIELD={150,40,140,255}, FIELD_TEXT={104,34,132,255},
+    WP_FILL={255,255,255,255}, WP_TEXT={190,24,36,255},
+    OWN={32,118,232,255}, OWN_EDGE={255,255,255,255}, TRACK={70,70,82,255},
+    STATUS={10,10,12,255}, PANEL={30,31,35,255}, PANEL_BOX={22,128,76,255},
+    WHITE={244,244,246,255}, LIGHT={176,178,184,255}, GREEN={118,222,148,255},
+    AMBER={244,170,48,255}, RED={230,60,60,255}, BLACK={8,8,10,255},
+    CASE={40,42,45,255}, CASE_EDGE={62,64,68,255}, BEZEL={7,7,9,255},
+    CLAMP={74,76,80,255}, CLAMP_DARK={46,47,51,255}, MOUNT={40,41,45,255},
+    BUTTON={250,250,250,255}, BUTTON_EDGE={160,160,168,255}, ICON={60,62,70,255},
+    CAL={70,215,235,255}, CAL_MARK={235,215,60,255},
+    USER={34,196,226,255}, USER_EDGE={12,64,84,255}, OBS={196,38,186,255},
+    MODE_BG={14,16,20,226}, MODE_TITLE={120,220,240,255}, HILITE={60,210,240,255},
+    CDI_BG={250,250,250,214}, CDI_DOT={60,62,70,255},
+    KEY_BG={44,49,58,240},      -- keypad key
+    KEY_HIT={60,210,240,150},   -- keypad key just used
+}
+-- 3D phone and holder (Indicator/body3d.lua). Millimetres in the phone frame:
+-- x right, y up, z away from the pilot (0 = front glass, + = towards the
+-- back). Every part is a stack of slices parallel to the screen, drawn from
+-- the back to the front, so the case has a thickness and a raised lip and
+-- the holder stands out of it when the head moves (TrackIR / VR).
+C.phone={
+    case={w=80,h=165,r=11},            -- case outline at its widest
+    glass={w=74.5,h=159.5,r=9.5},      -- front glass (black border around the display)
+    lip={w=73,h=158,r=8.6},            -- opening of the raised front lip of the case
+    -- case slices {z, inset of the outline, shade}: back face, rounded back
+    -- edge, straight wall, then the lip rings in front of the glass
+    body={{9.5,3.6,.52},{9.1,2.5,.57},{8.6,1.6,.63},{8.0,0.9,.69},{7.3,0.4,.74},{6.5,0.12,.78},
+        {5.5,0,.80},{4.5,0,.80},{3.5,0,.81},{2.5,0,.82},{1.5,0,.83},{0.5,0,.85}},
+    rim={{-0.4,0.15,.90},{-0.8,0.45,.94},{-1.2,0.9,.98},{-1.5,1.6,1.0}},
+    -- holder: vertical clamp with a spine behind the phone, jaws over the
+    -- top and bottom edges, a ball joint and an arm to a clamp ring on the
+    -- tube at the right of the ASP-17 sight head (as in BV1QG41157mD)
+    jaw={w=32,h=8.8,lip=3.0,front=-2.9},
+    spine={w=24,z0=9.8,z1=13.2},
+    ball={x=6,y=95.6,z=11.6,r=5.6},
+    -- tube (cockpit model, Cockpit_SU-25.edm): centre and radius in the phone
+    -- frame at the default pose, direction of its axis
+    tube={x=37.5,y=124.2,z=78.3,r=13.0,dir={0.988,-0.146,-0.042}},
+    ring={w=12,r_in=13.6,r_out=17.0},
+    arm={r=4.0,step=1.25},
+    texture_shell="su25phone_shell.tga",
+    texture_glass="su25phone_glass.tga",
+    -- planar texture mapping of the shell texture {x0, y_top, width, height}
+    shell_map={-48,146,96,246},
+    glass_map={-37.5,80,75,160},
+    -- body brightness per ambient light level (device PH_LIGHT 0 day, 1 dusk, 2 night)
+    light={1.0,0.55,0.22},
+    glass_alpha={255,130,40},
+}
+
+-- Parameter names shared by the page and the device.
+--  pool piece: PH_<id><class>_<i>_<field>  (class omitted for chord pools)
+function C.pname(id,cls,i,field) return "PH_"..id..(cls or "").."_"..i.."_"..field end
+return C

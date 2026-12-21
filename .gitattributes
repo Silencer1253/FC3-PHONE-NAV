@@ -1,0 +1,7 @@
+* text=auto
+*.png binary
+*.cmd text eol=crlf
+third_party/** -text
+*.tga binary
+*.dds binary
+*.edm binary
