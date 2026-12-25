@@ -4,7 +4,7 @@ usage: python3 build.py   (needs the "markdown" package: pip install markdown)""
 import hashlib, json, os, shutil, sys, zipfile
 import markdown
 
-VERSION = "1.0.0"
+VERSION = "1.2.0"
 NAME = f"SU25A_PHONE_v{VERSION}_Release"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = f"{HERE}/src"
@@ -40,6 +40,8 @@ os.makedirs(OUT)
 # Runtime Lua and input tables: ASCII + CRLF; textures (TGA, DDS) and the model (EDM) byte for byte.
 for root, _, files in os.walk(f"{SRC}/SavedGames"):
     for name in sorted(files):
+        if name == "su25phone_glass.tga":  # legacy baked reflection
+            continue
         src = os.path.join(root, name)
         rel = os.path.relpath(src, SRC)
         if name.lower().endswith((".tga", ".dds", ".edm")):
@@ -66,6 +68,8 @@ for name in ("Install.ps1", "Uninstall.ps1", "PackageTools.ps1"):
         text_file(name, f.read(), bom=True)
 
 # Docs and preview pictures.
+with open(f"{HERE}/CHANGELOG.md", encoding="utf-8") as f:
+    text_file("CHANGELOG.md", f.read())
 for name in sorted(os.listdir(f"{HERE}/docs")):
     if name.endswith(".png"):
         with open(f"{HERE}/docs/{name}", "rb") as f:
@@ -79,7 +83,7 @@ with open(f"{PKG}/PACKAGE_CHECKS.txt", encoding="utf-8") as f:
 STYLE = ('body{max-width:980px;margin:36px auto;padding:0 24px;font:16px/1.75 FONT;color:#17252c}'
          'h1,h2{line-height:1.4}h2{margin-top:36px;border-bottom:1px solid #ccd8df}table{width:100%;border-collapse:collapse}'
          'td,th{border:1px solid #ccd8df;padding:8px;vertical-align:top;text-align:left}th{background:#edf4f6}'
-         'code,pre{background:#f1f4f6;border-radius:4px}code{padding:2px 4px}pre{padding:16px;overflow:auto}a{color:#086a9b}'
+         'code,pre{background:#f1f4f6;border-radius:4px}code{padding:2px 4px}pre{padding:16px;overflow:auto}a{color:#086a9b}img{max-width:100%;max-height:680px}'
          '@media print{body{font-size:11pt;margin:0}h2{break-after:avoid}pre,table{break-inside:avoid}}')
 # A list right after a text line needs a blank line for Markdown (HTML only).
 def lists(text):
@@ -97,7 +101,7 @@ def lists(text):
 for stem, lang, title, font in (("安装使用说明", "zh-CN", "Su-25A 手机导航 安装使用说明", '"Microsoft YaHei",sans-serif'),
                                 ("User_Guide", "en", "Su-25A Phone Nav User Guide", '"Segoe UI",Arial,sans-serif')):
     with open(f"{PKG}/{stem}.md", encoding="utf-8") as f:
-        md = f.read()
+        md = f.read().replace("](../docs/", "](Preview/")
     text_file(f"{stem}.md", md)
     text_file(f"{stem}.txt", md, bom=True)
     # sane_lists keeps a numbered list's first number (steps 3-4 after a table stay 3-4).
@@ -126,7 +130,7 @@ runtime = sum(1 for e in entries if e["path"].startswith(("SavedGames/Mods/", "S
 textures = sum(1 for e in entries if e["path"].endswith((".tga", ".dds")))
 models = sum(1 for e in entries if e["path"].endswith(".edm"))
 inputs = sum(1 for e in entries if e["path"].startswith("SavedGames/InputCommands/"))
-manifest = {"name": "Su-25A Phone Nav", "version": VERSION, "date": "2026-12-21", "runtime_lua_files": runtime,
+manifest = {"name": "Su-25A Phone Nav", "version": VERSION, "date": "2026-12-25", "runtime_lua_files": runtime,
             "texture_files": textures, "model_files": models, "input_files": inputs, "files": entries, "previews": previews,
             "installer_revision": 1}
 put("package-manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))

@@ -55,26 +55,43 @@ function M.set_zoom(index,own_x,own_z)
 end
 
 -- Visible radius around the ownship (world metres) for the anchor in use.
-local function radius(north_up)
+local function radius(north_up,tilted)
     local ay=north_up and cfg.anchor_north or cfg.anchor_track
     local dy=math.max(cfg.view.y1-ay,ay-cfg.view.y0)
-    local dx=math.max(-cfg.view.x0,cfg.view.x1)
+    if tilted then dy=cfg.view.h/(2*cfg.foreshorten)+10 end
+    local dx=math.max(-cfg.view.x0,cfg.view.x1)+(tilted and 8 or 0)
     return (math.sqrt(dx*dx+dy*dy)+6)/k
 end
 M.radius=radius
 
 -- Keep the tile set: create what the circle needs, drop what is far.
-function M.update_set(own_x,own_z,north_up)
-    local R=radius(north_up)
+function M.update_set(own_x,own_z,north_up,tilted,track)
+    -- Centre the cache on the visible ground, not on the low aircraft icon.
+    local R=radius(north_up,tilted)
+    if tilted and not north_up then
+        local ahead=(cfg.view.cy-cfg.anchor_tilt+10)/(k*cfg.foreshorten)
+        own_x,own_z=own_x+ahead*math.cos(track),own_z+ahead*math.sin(track)
+    end
+    if R~=M.R then layers.dirty=true end
     local i0,i1=math.floor((own_x-R)/T),math.floor((own_x+R)/T)
     local j0,j1=math.floor((own_z-R)/T),math.floor((own_z+R)/T)
+    -- A tile intersects the visible strip only if its centre projects
+    -- within the half width plus the projected half diagonal.
+    local c,s=math.cos(track or 0),math.sin(track or 0)
+    local span=(math.abs(c)+math.abs(s))*T/2
+    local function in_strip(x,z,margin)
+        if not tilted then return true end
+        local u,v=x-own_x,z-own_z
+        return math.abs(v*c-u*s)<=42/k+span+margin
+           and math.abs(u*c+v*s)<=(cfg.view.h/(2*cfg.foreshorten)+16)/k+span+margin
+    end
     local need={}
     for i=i0,i1 do
         for j=j0,j1 do
             local x0,z0=i*T,j*T
             local cx=math.max(x0,math.min(own_x,x0+T))
             local cz=math.max(z0,math.min(own_z,z0+T))
-            if (cx-own_x)^2+(cz-own_z)^2<=R*R then
+            if (cx-own_x)^2+(cz-own_z)^2<=R*R and in_strip(x0+T/2,z0+T/2,0) then
                 local key=i..":"..j
                 need[key]=true
                 if not tiles[key] then
@@ -89,8 +106,12 @@ function M.update_set(own_x,own_z,north_up)
         if not need[key] then
             local cx=t.x0+T/2-own_x
             local cz=t.z0+T/2-own_z
-            if cx*cx+cz*cz>R2+T*T/2 then release_tile(t);tiles[key]=nil;ntiles=ntiles-1 end
+            if cx*cx+cz*cz>R2+T*T/2 or not in_strip(t.x0+T/2,t.z0+T/2,T*.12) then release_tile(t);tiles[key]=nil;ntiles=ntiles-1 end
         end
+    end
+    -- Share line slots across resident tiles. Reuse freed slots after pans.
+    for _,id in ipairs({"CI","CT"}) do
+        caps[id]=math.floor(pools.defs[id].count/math.max(9,ntiles))
     end
     -- Layers follow the ownship in big steps.
     if layers.ax and ((own_x-layers.ax)^2+(own_z-layers.az)^2)>(0.3*R)^2 then layers.dirty=true end
@@ -211,17 +232,21 @@ end
 local function chords(group,id,line,S,cap)
     local count=0
     local n=#line/2
-    if n<2 then return true,0 end
+    if n<2 or not (S>0) then return true,0 end
     local qx,qy=line[1],line[2]
     local samples={qx,qy}
     local acc=0
     local ax,ay=qx,qy
+    -- Guard (1.1.1): a non-finite or huge segment must not loop for ever;
+    -- samples past the cap are never used.
+    local smax=2*cap+4
     for v=2,n do
         local bx,by=line[2*v-1],line[2*v]
         local dx,dy=bx-ax,by-ay
         local seg=math.sqrt(dx*dx+dy*dy)
+        if not (seg<1e6) then seg=0 end
         local pos=0
-        while seg>0 and acc+(seg-pos)>=S do
+        while seg>0 and acc+(seg-pos)>=S and #samples<smax do
             pos=pos+(S-acc)
             local s=pos/seg
             samples[#samples+1]=ax+dx*s;samples[#samples+1]=ay+dy*s
@@ -308,7 +333,12 @@ local function build_contours(t)
     for q=1,NP*NP do local h=H[q];if h<lo then lo=h end;if h>hi then hi=h end end
     if hi-lo<base*0.5 then return end
     -- interval: base x 1, 5, 10, 50 (coarser levels are subsets of finer ones)
-    local cap=caps.CT+caps.CI
+    local limits={}
+    for _,id in ipairs({"CI","CT"}) do
+        limits[id]=math.min(caps[id],#pools.defs[id].free)
+    end
+    local cap=limits.CT+limits.CI
+    if cap==0 then return end
     local per_cell=0.8*d*k/SC
     local interval=nil
     for _,m in ipairs({1,5,10,50}) do
@@ -324,20 +354,20 @@ local function build_contours(t)
         end
         if crossings*per_cell<=cap or m==50 then interval=I;break end
     end
-    local index=base*5
+    local index=interval*5
     local first=math.max(1,math.ceil(math.max(lo,0.5)/interval))
     local used={CT=0,CI=0}
     for n=first,math.floor(hi/interval) do
         local L=n*interval
-        local id=(L%index==0) and "CI" or "CT"
-        if used[id]<caps[id] then
+        local id=(L%index==0 and used.CI<limits.CI) and "CI" or "CT"
+        if used[id]<limits[id] then
             local segs,pts={},{}
             march(t,H,L,segs,pts)
             for _,line in ipairs(link(segs,pts)) do
-                local okc,c=chords(t.group,id,line,SC*mmk,caps[id]-used[id])
+                local okc,c=chords(t.group,id,line,SC*mmk,limits[id]-used[id])
                 used[id]=used[id]+c
                 if not okc then warn(id,"map: contour pool full (zoom "..Z.." km)");break end
-                if used[id]>=caps[id] then break end
+                if used[id]>=limits[id] then break end
             end
         end
     end

@@ -1,18 +1,31 @@
 -- Shared by the cockpit device and the phone page. Lengths in millimetres on
 -- the phone (multiplied by the phone scale when built); the screen centre is
 -- 0,0 with x to the right and y up. Map frame: x = east, y = north.
-local C={version="1.0.0"}
+local C={version="1.2.0"}
 
 -- Phone and screen (portrait, a 6.7-inch phone in a black case).
 C.screen={w=68,h=150,r=6.5}
 C.status={y0=69,y1=75}                -- status bar
 C.view={x0=-34,x1=34,y0=-49,y1=69}    -- map viewport
-C.panel={y0=-75,y1=-49}               -- bottom navigation panel
+C.panel={y0=-75,y1=-49}               -- bottom bar: ETE, distance, ETA (ui.lua)
+-- Guidance over the map (hud.lua, car-navigation style): the card at the top
+-- (direction arrow, active point, track / bearing; the menu button at its
+-- right), the speed disc at the top left with the altitude pill under it.
+C.card={y0=50.5,y1=67.5}
+C.menu_btn={x=27.3,y=59.0,r=4.3}
+C.speed={x=-24.5,y=42.0,r=6.9}
+C.alt={x=-21.9,y=30.6,w=22,h=6.4}
+-- Tilted view: rear elevation, nose up, about 9.6 mm across
+-- inside a compass ring (N E S W turn with the map, letters upright).
+C.ownship={scale=0.665,ring=9.4}
+C.tilt=math.rad(50)
+C.foreshorten=math.cos(C.tilt)
 C.view.h=C.view.y1-C.view.y0          -- 118 mm
 C.view.cy=(C.view.y0+C.view.y1)/2     -- 10 mm
 -- Ownship position on the screen: low in track-up (look ahead), centred in north-up.
 C.anchor_track=C.view.y0+0.27*C.view.h
 C.anchor_north=C.view.cy
+C.anchor_tilt=C.view.y0+0.22*C.view.h
 
 -- Zoom: kilometres shown over the viewport height.
 C.zooms={2.5,5,10,20,40,80,160}
@@ -49,7 +62,7 @@ C.towns_max=140        -- town dots
 C.town_labels=56       -- town name slots
 C.fields_max=40        -- airfield symbols + names
 C.wp_max=40            -- route waypoint markers
-C.label_cell={22,8}    -- town label declutter cell (mm)
+C.label_cell={25,9}    -- town label declutter cell (mm)
 C.label_chars=18
 C.user_points=9        -- temporary points (mark, map cursor, coordinates): U1..U9
 C.cdi={half=16,x=4,y=-40.6}   -- course deviation bar: half width (mm), centre on the screen
@@ -57,7 +70,20 @@ C.cursor_step=1.2      -- map cursor step (mm on the screen; 4 steps per update 
 C.coord_slot=4.3       -- coordinate editor: width of a character slot (mm)
 -- Menu (main menu and point menus): rows, row height and title bar (mm), the
 -- top of the main menu and of the point menu on the screen (mm).
-C.menu={rows=16,row=5.6,title=5.6,main_top=67.5,point_top=1.0}
+C.menu={rows=19,row=5.6,title=5.6,main_top=67.5,point_top=1.0}
+-- Screen brightness: alpha of the black layer over the screen per level
+-- (level 1 = full brightness), and the name the menu shows.
+C.brightness={0,64,115,153,184,209,227,240}
+C.brightness_names={"100%","75%","55%","40%","28%","18%","11%","6%"}
+-- Holder shake under G load (Systems/shake.lua): the phone swings on its arm
+-- about the clamp ring on the tube (C.phone.tube), a spring-damper per axis.
+-- Angles in degrees; sag per g of load factor above 1 (pitch) and per g of
+-- lateral load (roll, yaw); buffet kicks above buffet_from g and above
+-- aoa_from degrees angle of attack. levels: gain of OFF / LOW / NORMAL / STRONG.
+C.shake={hz=2.6,damping=0.14,sag_pitch=-0.32,sag_roll=0.9,sag_yaw=0.6,jerk=1.0,
+    buffet_from=1.5,buffet_g=0.10,buffet_aoa=0.05,aoa_from=12,buffet_max=0.8,
+    max_pitch=4.0,max_roll=2.5,max_yaw=2.0,
+    levels={0,0.6,1.0,1.6},names={"OFF","LOW","NORMAL","STRONG"}}
 function C.menu.row_y(i) return -C.menu.title-(i-0.5)*C.menu.row end
 
 -- Clicks on the screen (3D model only): a grid of click boxes, phone mm
@@ -86,8 +112,8 @@ end
 
 -- Colours (RGBA).
 C.colors={
-    PAPER={246,239,228,255}, WATER={163,203,232,255}, SHORE={52,118,190,255},
-    CONTOUR={196,140,92,255}, CONTOUR_I={170,110,62,255}, GRID={150,140,165,255},
+    PAPER={235,241,247,255}, WATER={168,212,241,255}, SHORE={70,144,196,255},
+    CONTOUR={199,207,202,255}, CONTOUR_I={160,176,168,255}, GRID={192,207,223,255},
     RUNWAY={88,88,98,255}, ROUTE={214,32,44,255}, COURSE={196,38,186,255},
     TOWN={240,196,86,255}, TOWN_EDGE={176,128,40,255}, TOWN_TEXT={44,38,32,255},
     FIELD={150,40,140,255}, FIELD_TEXT={104,34,132,255},
@@ -105,6 +131,30 @@ C.colors={
     CDI_BG={250,250,250,214}, CDI_DOT={60,62,70,255},
     KEY_BG={44,49,58,240},      -- keypad key
     KEY_HIT={60,210,240,150},   -- keypad key just used
+    -- guidance card, speed disc, bottom bar (hud.lua, ui.lua)
+    CARD={53,72,90,247}, CARD_BOX={24,150,88,255}, CARD_SUB={178,190,206,255}, CARD_BTN={62,70,86,255},
+    SPEED={28,112,228,255}, BAR={250,250,252,255}, BAR_TEXT={20,22,28,255}, BAR_SUB={108,112,122,255},
+    SHADOW={0,0,0,60},
+    -- active leg (green ribbon) and its point
+    GO={18,203,125,255}, GO_EDGE={17,119,89,255},
+    -- ownship: Su-25A from above, compass ring
+    PLANE={212,217,222,255}, PLANE_WING={192,199,206,255}, PLANE_DARK={118,126,136,255},
+    PLANE_EDGE={32,36,44,255}, PLANE_HALO={255,255,255,225}, CANOPY={52,116,186,255},
+    RING={58,62,72,200}, RING_FILL={40,105,155,54}, RING_N={224,40,40,255},
+}
+C.colors.SCALE={8,8,10,255}
+-- Only elements using these tokens need a second material.
+C.dark={
+    PAPER={24,34,49}, WATER={11,24,39}, SHORE={53,113,156},
+    CONTOUR={61,72,84}, CONTOUR_I={87,96,107}, GRID={52,65,83},
+    RUNWAY={175,184,199}, ROUTE={81,226,153}, GO={22,211,132}, GO_EDGE={12,112,87},
+    TOWN_TEXT={202,213,227}, FIELD={217,146,246}, FIELD_TEXT={233,193,255},
+    WP_FILL={20,44,48}, WP_TEXT={186,255,212}, USER_EDGE={167,232,246},
+    TRACK={176,201,222}, RING={209,224,239}, RING_FILL={31,88,125,105}, RING_N={255,101,100},
+    BUTTON={33,47,67}, BUTTON_EDGE={73,95,122}, ICON={210,224,243},
+    CARD={4,10,21,251}, CARD_BTN={43,61,82}, SPEED={107,188,255},
+    BAR={28,40,57}, BAR_TEXT={231,239,250}, BAR_SUB={163,182,207}, SCALE={200,218,237},
+    PLANE_HALO={9,18,28,210}, CANOPY={75,171,239},
 }
 -- 3D phone and holder (Indicator/body3d.lua). Millimetres in the phone frame:
 -- x right, y up, z away from the pilot (0 = front glass, + = towards the
@@ -132,13 +182,37 @@ C.phone={
     ring={w=12,r_in=13.6,r_out=17.0},
     arm={r=4.0,step=1.25},
     texture_shell="su25phone_shell.tga",
-    texture_glass="su25phone_glass.tga",
     -- planar texture mapping of the shell texture {x0, y_top, width, height}
     shell_map={-48,146,96,246},
     glass_map={-37.5,80,75,160},
     -- body brightness per ambient light level (device PH_LIGHT 0 day, 1 dusk, 2 night)
     light={1.0,0.55,0.22},
-    glass_alpha={255,130,40},
+}
+-- 3D phone local depths in mm, positive away from the pilot. The existing
+-- black face of the EDM case is the backing. build_lens.py reads lens_z.
+C.stack={
+    backing_z=2.3992, display_z=1.3992, lens_z=-0.6008, dirt_z=-0.7008,
+    dirt_alpha={1,20,36,54,74,96}, -- ambient darkness through direct sun
+}
+-- Drawn phone only (body3d.lua draws it, Systems/glass.lua drives it):
+-- no baked reflection. A faint even sky reflection by day, fine scratches
+-- that light up only in direct sun, and the sun's own reflection (sharp spot
+-- with a soft halo) where the mirror angle from the eye puts it on the glass.
+-- Each effect is a few stepped copies (alpha per level, level 0 = off).
+C.glass_fx={
+    veil={0,4,7,11},                       -- sky reflection, white
+    scratch={0,30,55,85,120,165},          -- multiplies the scratch texture
+    glare={0,45,85,135,195,255},           -- multiplies the glare sprite
+    glare_r=36,                            -- glare sprite half size (mm)
+    texture_scratch="su25phone_glass_scratch.tga",
+    texture_glare="su25phone_glare.tga",
+    -- default eye (connector head_cpt) in pose axes: x right, y up, z forward (m)
+    eye={0,0.034,0.095},
+    -- the pilot shades the glass: cones round the head and the chest as seen
+    -- from the phone {drop below the eye (m), radius (deg)}
+    shade={{0,13},{0.30,24}},
+    -- sign of getRoll (1: positive = right wing down)
+    roll_sign=1,
 }
 
 -- Parameter names shared by the page and the device.

@@ -15,7 +15,7 @@ local scripts=root.."Cockpit/Scripts/"
 local cfg=dofile(scripts.."config.lua")
 local opt=dofile(scripts.."options.lua")(scripts)
 local calibration_path=lfs.writedir().."Config/SU25A_PHONE_calibration.lua"
--- With the 3D model the phone stays at its base pose (the model cannot move):
+-- The 3D model has a fixed base pose before holder shake.
 -- no saved offsets or size, and the CAL page is not offered.
 local geo,base_scale=dofile(scripts.."geometry.lua")(scripts,calibration_path,opt.model)
 local mmk=geo.scale/1000                 -- element metres per phone millimetre
@@ -52,6 +52,11 @@ local keys=dofile(scripts.."Systems/keys.lua")()
 local coords=dofile(scripts.."Systems/coords.lua")()
 local cal=dofile(scripts.."Systems/calibration.lua")(P,calibration_path,
     {base=base_scale,built=geo.scale,w=cfg.phone.case.w,h=cfg.phone.case.h},log_info,opt.model)
+-- Shared by the indicator and the animated main panel.
+local shake=dofile(scripts.."Systems/shake.lua")(cfg,P)
+-- Light on the glass from the sun (sky reflection, scratches, sun reflection).
+local glassfx=(not opt.model or opt.textures) and dofile(scripts.."Systems/glass.lua")(cfg,P,geo,mmk,opt.model)
+local sun_now,sun_lat=nil,math.rad(43)
 
 -- The five keys: the arrows (32472-32475, held 32478-32481) and OK (32482
 -- pressed, 32488 released). Everything else is an optional shortcut; the
@@ -67,7 +72,7 @@ for d=0,9 do KEYPAD[CMD["K"..d]]=d end
 local ARROW={[CMD.LEFT]=1,[CMD.RIGHT]=2,[CMD.UP]=3,[CMD.DOWN]=4}
 local ARROW_HOLD={[CMD.LEFT_HOLD]=1,[CMD.RIGHT_HOLD]=2,[CMD.UP_HOLD]=3,[CMD.DOWN_HOLD]=4}
 
-local p={vis=P("PH_VIS"),page=P("PH_PAGE"),screen=P("PH_SCREEN"),dim=P("PH_DIM"),nup=P("PH_NUP"),one=P("PH_ONE"),
+local p={tilt=P("PH_TILT"),dark=P("PH_DARK"),vis=P("PH_VIS"),page=P("PH_PAGE"),screen=P("PH_SCREEN"),dim=P("PH_DIM"),nup=P("PH_NUP"),one=P("PH_ONE"),
     anchor=P("PH_ANCHOR_Y"),rot=P("PH_MAP_ROT"),panx=P("PH_PAN_X"),pany=P("PH_PAN_Y"),arrow=P("PH_ARROW_ROT"),
     crs_on=P("PH_CRS_ON"),crs_x=P("PH_CRS_X"),crs_y=P("PH_CRS_Y"),crs_a=P("PH_CRS_A"),crs_l=P("PH_CRS_L"),
     awp_on=P("PH_AWP_ON"),awp_x=P("PH_AWP_X"),awp_y=P("PH_AWP_Y"),
@@ -96,6 +101,9 @@ for i=1,16 do diag[i]=P("PH_D"..i.."_S") end
 local diag_count=P("PH_D_COUNT")
 
 local visible,screen_on,page,north_up,zoom,dim=true,true,1,opt.north_up,cfg.default_zoom,0
+-- brightness: dim = level - 1 (cfg.brightness); OK on the menu row or the key: one step darker, then back to full
+local BRIGHT=#cfg.brightness
+local function bright_step() dim=(dim+1)%BRIGHT end
 local mode=0                          -- 0 map, 1 course box, 2 map cursor, 3 coordinate editor
 local cursor={x=0,z=0,on=false}       -- the map is centred on it while on
 local editor,editor_from=nil,0        -- coordinate editor state, mode it was opened from
@@ -118,13 +126,23 @@ local function call(method)
     if ok then return a,b,c end
 end
 local function num(v) return type(v)=="number" and v==v and math.abs(v)<1e9 end
-local function anchor_y() return (cursor.on and cfg.view.cy) or (north_up and cfg.anchor_north) or cfg.anchor_track end
+local view={rot=0,panx=0,pany=0,ay=0,scale=1}
+function view.reset()
+    view.tilt=opt.view=="2.5d"
+    view.dark=opt.theme=="dark"
+    view.top_north=opt.north_up
+    north_up=view.top_north and not view.tilt
+    view.scale=view.tilt and cfg.foreshorten or 1
+end
+local function anchor_y() return (cursor.on and cfg.view.cy) or (north_up and cfg.anchor_north) or (view.tilt and cfg.anchor_tilt) or cfg.anchor_track end
 local function refresh()
     local cal_on=cal.is_active()
     p.vis:set((visible or cal_on) and 1 or 0)
     p.page:set(cal_on and 2 or page)
     p.screen:set((screen_on or cal_on) and 1 or 0)
     p.dim:set(dim)
+    p.tilt:set(view.tilt and 1 or 0)
+    p.dark:set(view.dark and 1 or 0)
     p.nup:set(north_up and 1 or 0)
     p.anchor:set(anchor_y()*mmk)
     p.mode:set(mode)
@@ -141,11 +159,10 @@ local function toast(text,seconds)
     toast_until=counter*cfg.update_dt+(seconds or 3)
 end
 -- Clip off: hide map pieces that are not wholly inside the viewport.
-local view={rot=0,panx=0,pany=0,ay=0}
 local function inside(x,y,r)
     local u,v=x+view.panx,y+view.pany
     local c,s=math.cos(view.rot),math.sin(view.rot)
-    local sx,sy=(u*c-v*s)/mmk,(u*s+v*c)/mmk+view.ay
+    local sx,sy=(u*c-v*s)/mmk,(u*s+v*c)*view.scale/mmk+view.ay
     local rm=r/mmk
     return sx-rm>=cfg.view.x0 and sx+rm<=cfg.view.x1 and sy-rm>=cfg.view.y0 and sy+rm<=cfg.view.y1
 end
@@ -172,8 +189,10 @@ local function near(x,z)
     if not k then return nil end
     local r=3.2/k
     local best,bd=nil,r*r
+    local c,s=math.cos(view.rot),math.sin(view.rot)
     local function try(px,pz,item)
-        local d=(px-x)^2+(pz-z)^2
+        local u,v=pz-z,px-x
+        local d=(u*c-v*s)^2+((u*s+v*c)*view.scale)^2
         if d<bd then best,bd=item,d end
     end
     for i=1,cfg.user_points do local u=nav.user[i];if u then try(u.x,u.z,{kind="usr",i=i,name="U"..i}) end end
@@ -181,14 +200,21 @@ local function near(x,z)
     for i=2,#W.route do local w=W.route[i];try(w.x,w.z,{kind="rte",i=i,name="WP "..(i-1)..(w.name and (" "..w.name) or "")}) end
     if best then return best end
     for _,f in ipairs(W.fields) do try(f.x,f.z,{kind="field",name=f.name}) end
+    r=r/view.scale
     for _,t in ipairs(W.towns_in(x-r,z-r,x+r,z+r)) do try(t.x,t.z,{kind="town",name=t.name}) end
     return best
 end
 local update_handler                    -- picks what the arrows do (below)
 local function set_mode(m) mode=m;update_handler() end
 local function set_orient(n)
+    if view.tilt then return end
     north_up=n
-    if loaded then local cx,cz=centre();tiles.update_set(cx,cz,north_up or cursor.on) end
+    view.top_north=n
+end
+function view.toggle()
+    view.tilt=not view.tilt
+    view.scale=view.tilt and cfg.foreshorten or 1
+    north_up=not view.tilt and view.top_north
 end
 local function set_contours(on)
     tiles.contours=on
@@ -261,6 +287,7 @@ local function cursor_nudge(d,n)
     local mm=cfg.cursor_step*n
     local sx,sy=0,0
     if d==1 then sx=-mm elseif d==2 then sx=mm elseif d==3 then sy=mm else sy=-mm end
+    sy=sy/view.scale -- inverse pitch at the fixed crosshair
     -- screen = R(rot) * map  ->  map = R(-rot) * screen (map x east, y north)
     local c,s=math.cos(view.rot),math.sin(view.rot)
     cursor.z=cursor.z+(c*sx+s*sy)/k
@@ -491,9 +518,12 @@ main_rows=function()
         end
         if nav.kind=="usr" and #W.route>=2 then add("BACK TO ROUTE",function() menu_close();resume_route() end) end
     end
-    add("MAP",function() set_orient(not north_up) end,north_up and "NORTH UP" or "TRACK UP")
+    add("MAP VIEW",view.toggle,view.tilt and "2.5D" or "TOP")
+    add("ORIENTATION",function() set_orient(not north_up) end,view.tilt and "TRK LOCK" or (north_up and "NORTH UP" or "TRACK UP"))
+    add("THEME",function() view.dark=not view.dark end,view.dark and "DARK" or "LIGHT")
     add("CONTOUR LINES",function() set_contours(not tiles.contours) end,tiles.contours and "ON" or "OFF")
-    add("BRIGHTNESS",function() dim=(dim+1)%3 end,({"DAY","DIM","NIGHT"})[dim+1])
+    add("BRIGHTNESS (OK: DARKER)",function() bright_step() end,cfg.brightness_names[dim+1])
+    add("MOUNT SHAKE (G LOAD)",function() shake.level=(shake.level+1)%#cfg.shake.levels end,cfg.shake.names[shake.level+1])
     add("DIAG PAGE",function() menu_close();page=0;update_handler() end)
     if not opt.model then
     add("PHONE POSITION (CAL)",function() menu_close();cal.set_active(true);update_handler() end)
@@ -649,7 +679,7 @@ local function tap(n)
         return
     end
     if mode==3 then return end                              -- the characters: the keys or the keypad
-    if near(x,y,28.2,61.0) then press_ok() end              -- menu button
+    if y>=cfg.card.y0 then press_ok() end                   -- the guidance card and its menu button: the menu
 end
 
 -- OK: short press on release, hold 0.6 s = back (fired while still held).
@@ -667,7 +697,10 @@ end
 make_default_activity(cfg.update_dt)
 function post_initialize()
     counter=0;loaded=false;perf.next=nil;reported={}
-    visible,screen_on,page,north_up,dim=true,true,1,opt.north_up,0
+    visible,screen_on,page=true,true,1
+    view.reset()
+    dim=math.max(0,math.min(BRIGHT-1,(opt.brightness or 1)-1))
+    shake.reset(opt.shake)
     mode,cursor.on,editor,coord_fmt,toast_until=0,false,nil,opt.coord_format,0
     menu.on,menu.confirm,crs_prev,fmt_sel,crs_buf,kp_until=false,nil,nil,false,"",0
     p.kp_hl:set(0)
@@ -727,7 +760,7 @@ function SetCommand(command,value)
     elseif command==CMD.ORIENT then set_orient(not north_up)
     elseif command==CMD.WP_NEXT then nav.step(1);point_toast()
     elseif command==CMD.WP_PREV then nav.step(-1);point_toast()
-    elseif command==CMD.BRIGHT then dim=(dim+1)%3
+    elseif command==CMD.BRIGHT then bright_step();toast("BRIGHTNESS "..cfg.brightness_names[dim+1],1.2)
     elseif command==CMD.LAYERS then set_contours(not tiles.contours)
     elseif command==CMD.PAGE then menu_close();page=(page==1) and 0 or 1;cursor.on=false;mode=0
     elseif command==CMD.CAL_MODE then
@@ -797,6 +830,18 @@ local function read_own()
     local h=call("getHeading")
     if num(h) then own.hdg=(-h)%(2*math.pi) end   -- getHeading turns the other way (A-4E-C nav.lua)
     own.trk=own.gs>15 and math.atan2(vz,vx)%(2*math.pi) or own.hdg
+    -- load factor (g, 1 in level flight), lateral load (g), angle of attack (deg) for the holder shake
+    local ny,nz,aoa=call("getVerticalAcceleration"),call("getLateralAcceleration"),call("getAngleOfAttack")
+    own.g_ok=num(ny)
+    own.ny=own.g_ok and math.max(-6,math.min(14,ny)) or 1
+    own.nz=num(nz) and math.max(-4,math.min(4,nz)) or 0
+    own.aoa=num(aoa) and math.max(-30,math.min(60,math.deg(aoa))) or 0
+    if glassfx then
+        -- attitude for the light on the glass (radians; level if not given)
+        local pt,rl=call("getPitch"),call("getRoll")
+        own.pitch=num(pt) and pt or 0
+        own.roll=num(rl) and rl or 0
+    end
     own.ok=true
     update_var()
     nav.var,nav.mag=magvar.ok and magvar.v or 0,magvar.ok
@@ -823,7 +868,7 @@ end
 local function screen(mx,my)
     local u,v=mx+view.panx,my+view.pany
     local c,s=math.cos(view.rot),math.sin(view.rot)
-    return (u*c-v*s)/mmk,(u*s+v*c)/mmk+view.ay
+    return (u*c-v*s)/mmk,(u*s+v*c)*view.scale/mmk+view.ay
 end
 local function in_view(sx,sy,m)
     return sx>=cfg.view.x0+m and sx<=cfg.view.x1-m and sy>=cfg.view.y0+m and sy<=cfg.view.y1-m
@@ -861,14 +906,14 @@ local function update_map()
     p.anchor:set(view.ay*mmk)
     -- ownship on the screen (at the anchor unless the map follows the cursor)
     local ox,oy=screen(X,Y)
-    p.own_x:set(ox*mmk);p.own_y:set(oy*mmk)
-    local own_off=cursor.on and not opt.clip and not in_view(ox,oy,4)
+    p.own_x:set(ox*mmk);p.own_y:set((oy-view.ay)*mmk/view.scale)
+    local own_off=cursor.on and not opt.clip and not in_view(ox,oy,view.tilt and 11 or 6)
     p.own_off:set(own_off and 1 or 0)
     -- no stencil: the dashed track line (31 mm) must stay inside the viewport
     local track_off=false
-    if cursor.on and not opt.clip and not own_off then
+    if not opt.clip and not own_off then
         local a=rot-own.trk
-        local t0,t1=clip_ray(ox,oy,-math.sin(a),math.cos(a),0.6)
+        local t0,t1=clip_ray(ox,oy,-math.sin(a),math.cos(a)*view.scale,0.6)
         track_off=not t0 or t0>0 or t1<31
     end
     p.track_off:set(track_off and 1 or 0)
@@ -894,7 +939,7 @@ local function update_map()
             -- no stencil: only the part inside the viewport (the line may start at its edge)
             local sx,sy=screen(px,py)
             local c,s=math.cos(rot),math.sin(rot)
-            local a,b=clip_ray(sx,sy,bx*c-by*s,bx*s+by*c,0.6)
+            local a,b=clip_ray(sx,sy,bx*c-by*s,(bx*s+by*c)*view.scale,0.6)
             if a and b-a>2 then t0,len=a,b-a else on=0 end
             stub=(t0==0 and in_view(sx,sy,16)) and 1 or 0
         end
@@ -909,11 +954,11 @@ local function update_map()
         local tx,ty=tiles.X(w.z),tiles.Y(w.x)
         local dx,dy=tx-X,ty-Y
         local len=math.sqrt(dx*dx+dy*dy)
-        local lim=129*mmk
+        local lim=219*mmk
         if not opt.clip and len>0 then
             -- no stencil: stop the line at the viewport edge (screen space, mm)
             local c,s=math.cos(rot),math.sin(rot)
-            local ux,uy=(dx*c-dy*s)/len,(dx*s+dy*c)/len
+            local ux,uy=(dx*c-dy*s)/len,(dx*s+dy*c)*view.scale/len
             local ay=view.ay
             local t=1e9
             if ux>1e-6 then t=math.min(t,(cfg.view.x1-0.6)/ux) elseif ux<-1e-6 then t=math.min(t,(cfg.view.x0+0.6)/ux) end
@@ -991,8 +1036,10 @@ local function fill_diag(ms)
             local tag=cur and ((cur.kind=="rte") and string.format("WP %d/%d",cur.i-1,math.max(0,#W.route-1)) or cur.tag) or "NO POINT"
             return string.format("%s  %s  USR %d  MODE %d%s",tag,nav.wp_dist and nav.dist_text(nav.wp_dist) or "",n,mode,menu.on and "M" or "")
         end)(),
-        string.format("UPDATE %.2f MS  GRID %s M  L%d M%d",ms,tostring(tiles.grid_step or "-"),light,cal.at_base() and 1 or 0),
-        "STRING PARAMETERS OK",
+        opt.model and string.format("UPD %.2f  EDM GLASS",ms) or string.format("UPD %.2f L%d M%d SUN %+.0f LIT %.2f GL %.2f",ms,light,cal.at_base() and 1 or 0,
+            glassfx.state.elev,glassfx.state.lit,glassfx.state.glare),
+        string.format("G %s  LAT %.2f  AOA %.0f  SHAKE %s",own.g_ok and string.format("%.1f",own.ny) or "?",own.nz or 0,own.aoa or 0,
+            cfg.shake.names[shake.level+1]),
     }
     for i=1,16 do diag[i]:set(lines[i] or "") end
     diag_count:set(counter)
@@ -1013,7 +1060,15 @@ local function step()
         local ok,t=pcall(get_absolute_model_time)
         if ok and num(t) then now=t end
     end
-    if cursor.on then tiles.update_set(cursor.x,cursor.z,true) else tiles.update_set(own.x,own.z,north_up) end
+    if glassfx then
+        sun_now=now
+        if counter%20==1 then
+            local ok,la=pcall(W.to_geo,own.x,own.z)
+            if ok and num(la) then sun_lat=math.rad(la) end
+        end
+    end
+    local cx,cz=centre()
+    tiles.update_set(cx,cz,north_up or cursor.on,view.tilt,own.trk)
     nav.update(own,now)
     update_map()
     if mode==2 then cursor_text() elseif mode==1 then crs_text() elseif mode==3 and counter%10==0 then editor_msg() end
@@ -1032,6 +1087,14 @@ function update()
     end
     keys.tick(cfg.update_dt)
     if ok_tick() then refresh() end
+    local ok_shake,err_shake=pcall(shake.update,cfg.update_dt,own.ny or 1,own.nz or 0,own.aoa or 0,
+        visible and own.ok and not cal.is_active())
+    if not ok_shake and not reported.shake then reported.shake=true;log_info("shake error: "..tostring(err_shake)) end
+    if glassfx then
+        local ok_glass,err_glass=pcall(glassfx.update,sun_now or 43200,sun_lat,own.hdg or 0,own.pitch or 0,own.roll or 0,
+            cal.values().pitch,visible and own.ok and sun_now~=nil)
+        if not ok_glass and not reported.glass then reported.glass=true;log_info("glass light error: "..tostring(err_glass)) end
+    end
     p.mount_off:set(cal.at_base() and 0 or 1)
     if toast_until>0 and counter*cfg.update_dt>=toast_until then toast_until=0;p.toast_on:set(0) end
     if kp_until>0 and counter*cfg.update_dt>=kp_until then kp_until=0;p.kp_hl:set(0) end

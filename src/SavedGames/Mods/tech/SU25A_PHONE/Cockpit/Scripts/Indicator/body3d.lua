@@ -11,8 +11,8 @@
 -- head fit the default pose only; the device hides them (PH_MOUNT_OFF = 1)
 -- while the phone is moved away from it with the CAL page.
 -- With the 3D model (opt.model, Shapes/SU25A_PHONE_MODEL.edm shown by the
--- MainPanel) the case and holder are the model's: no slices, only the black
--- glass under the screen and the reflections on it.
+-- MainPanel) the model supplies the backing, holder, case and reflective lens.
+-- The page supplies the display surround and the outer surface marks.
 --   back(): slices behind the glass (z > 0) and the black glass itself
 --   glass(): reflections over the screen (after the screen content)
 --   front(): lip rings and jaw lips in front of the glass (z < 0)
@@ -175,19 +175,61 @@ B.count=model and 0 or #slices
 function B.back()
     if not model then for _,s in ipairs(slices) do if s.z>0 then emit(s) end end end
     -- front glass: black border around the display
-    L.poly("PH_BEZEL",PH,rr(G.glass.w,G.glass.h,G.glass.r),K.BEZEL)
+    local outline=rr(G.glass.w,G.glass.h,G.glass.r)
+    if model then
+        local v,ix=L.band(outline,rr(cfg.screen.w,cfg.screen.h,cfg.screen.r))
+        L.mesh("PH_BEZEL",PH,v,ix,K.BEZEL)
+    else
+        L.poly("PH_BEZEL",PH,outline,K.BEZEL)
+    end
 end
+-- Light on the glass (cfg.glass_fx, levels set by Systems/glass.lua): an even
+-- sky reflection, scratches that catch direct sun, the sun's reflection.
 function B.glass()
+    local FX=cfg.glass_fx
+    if model then
+        if not textured then return end
+        -- Same outline and UV scale as the EDM lens. No baked highlights.
+        -- Attach to the moving frame so screen power and dimming only
+        -- affect the display, while hiding the phone hides the marks too.
+        local v,ix=L.fan(rr(72,157,8.5,8))
+        for i,alpha in ipairs(cfg.stack.dirt_alpha) do
+            local p,c=L.gate({{"PH_VIS",.5,1.5},{"PH_GL_SCR",i-1.5,i-.5}})
+            L.tmesh("PH_DIRT_"..i,"PH_SHK_BACK",v,ix,cfg.stack.dirt_z,
+                FX.texture_scratch,G.glass_map,{242,241,236,alpha},p,c)
+        end
+        return
+    end
     local pts=rr(G.glass.w,G.glass.h,G.glass.r)
     local verts,ix=L.fan(pts)
+    for lvl=2,#FX.veil do
+        local params,controllers=L.gate({{"PH_GL_VEIL",lvl-1.5,lvl-0.5}})
+        L.mesh("PH_GL_VEIL_"..lvl,PH,verts,ix,{236,242,250,FX.veil[lvl]},params,controllers)
+    end
     if textured then
-        for lvl,a in ipairs(G.glass_alpha) do
-            local params,controllers=L.gate({{"PH_LIGHT",lvl-1.5,lvl-0.5}})
-            L.tmesh("PH_GLASS_"..lvl,PH,verts,ix,0,G.texture_glass,G.glass_map,{255,255,255,a},params,controllers)
+        for lvl=2,#FX.scratch do
+            local params,controllers=L.gate({{"PH_GL_SCR",lvl-1.5,lvl-0.5}})
+            L.tmesh("PH_GL_SCR_"..lvl,PH,verts,ix,0,FX.texture_scratch,G.glass_map,{255,255,255,FX.scratch[lvl]},params,controllers)
         end
-    else
-        local params,controllers=L.gate({{"PH_LIGHT",-.5,.5}})
-        L.poly("PH_GLASS_1",PH,{{-30,70},{-14,70},{30,-24},{30,-40}},{255,255,255,9},params,controllers)
+    end
+    -- the sun's reflection moves over the glass: kept inside it by a second
+    -- stencil level (without the stencil it is not drawn)
+    if not L.clip then return end
+    L.stencil("PH_GL_MASK",PH,verts,ix,1)
+    local spot=L.mover("PH_GL_POS",PH,"PH_GL_X","PH_GL_Y")
+    local R=FX.glare_r
+    local sq={{-R,R},{R,R},{R,-R},{-R,-R}}
+    local sv,si=L.fan(sq)
+    for lvl=2,#FX.glare do
+        local params,controllers=L.gate({{"PH_GL_GLARE",lvl-1.5,lvl-0.5}})
+        if textured then
+            L.tmesh("PH_GL_GLARE_"..lvl,spot,sv,si,0,FX.texture_glare,{-R,R,2*R,2*R},{255,250,240,FX.glare[lvl]},params,controllers,1)
+        else
+            -- flat colours: a small bright disc in a wider soft one
+            local a=FX.glare[lvl]
+            L.poly("PH_GL_HALO_"..lvl,spot,L.circle_pts(0,0,9,24),{255,250,240,math.floor(a*0.12)},params,controllers,"clip2")
+            L.poly("PH_GL_CORE_"..lvl,spot,L.circle_pts(0,0,2.2,16),{255,252,246,a},params,controllers,"clip2")
+        end
     end
 end
 function B.front()

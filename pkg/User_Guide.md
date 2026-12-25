@@ -1,12 +1,34 @@
-# Su-25A Phone Nav 1.0 User Guide
+# Su-25A Phone Nav 1.2.0 User Guide
 
 Gives the Flaming Cliffs Su-25A cockpit in DCS World "the pilot's own phone": upright in a holder below the ASP-17 sight, running an offline topographic map navigation app, modelled on videos of Russian Su-25 pilots navigating with a phone in combat.
 
 - **Aircraft**: the Flaming Cliffs Su-25A (FC3 bundle or the Su-25 on its own). Not the free Su-25T.
-- **Version**: 1.0.0 (2026-12-21).
+- **Version**: 1.2.0 (2026-12-25).
 - **Controls**: click the phone screen with the mouse (press **Alt+C** in DCS for the clickable cockpit), or use keys; both can be mixed. **Key bindings are optional**: the mouse alone does everything (section 3).
 - **Functions**: topographic map navigation (sea and land, contour lines, towns, airfields and runways, mission route, automatic waypoint sequencing), inbound course CRS (section 6), temporary points (map cursor, DDM / DMS / MGRS coordinate entry, mark present position; section 7).
 - **Compatibility**: a Su-25 can use only one mod's cockpit main panel, so the 3D phone (with its clicks) and mods that make the Su-25 clickable (RedK0d Clickable, Clickable Cockpits Continued) do not work together; see section 11.
+
+
+## Quick start for 1.2.0
+
+**Close DCS before upgrading** and back up your custom `phone_user.lua`. If you installed a previous release or beta with the installer, run its `Uninstall.cmd` first. Extract the entire new archive, run `Install.cmd` and check both the game and profile folders. For manual installation see section 2.
+
+In the Su-25A cockpit press **Alt+C** and click the guidance card to open the menu. Defaults are the 3D phone, TOP, LIGHT, 100% brightness and STRONG shake. Menu changes last for the current cockpit session.
+
+- Choose **MAP VIEW** for a tilted **2.5D** map with a rear-view Su-25A. ORIENTATION shows TRK LOCK. Return to **TOP** for the small arrow and your previous orientation.
+- For night flights choose **THEME** → **DARK**, then use **BRIGHTNESS** to dim the display. One more press at 6% returns to 100%.
+- Set **MOUNT SHAKE (G LOAD)** to OFF for a steady mount. Both phone models support shake.
+- Cockpit light reflects off the 3D glass. Scratches, dust and smudges share one outer surface and remain visible with SCREEN OFF. Tap the screen to wake it.
+
+For a persistent tilted dark map at 40%, use this example in `Mods/tech/SU25A_PHONE/phone_user.lua` under your DCS profile. Merge fields into a single return table. Existing `model = false` selects the drawn phone and `shake = "normal"` overrides STRONG.
+
+```lua
+return { model = true, view = "2.5d", theme = "dark", brightness = 4, shake = "strong" }
+```
+
+The map preview uses simulated data. Older screenshots illustrate controls only.
+
+![Su-25A Phone Nav 1.2](../docs/map_1.2.png)
 
 ## 1. What it shows
 
@@ -14,7 +36,7 @@ Gives the Flaming Cliffs Su-25A cockpit in DCS World "the pilot's own phone": up
 
 - case, top and bottom jaws, ball-joint arm and the clamp ring on the gun-camera lens tube at the right of the sight are a 3D model (`Shapes/SU25A_PHONE_MODEL.edm`, textures in `Textures/Model`), solid from every angle when you move your head or lean in;
 - DCS draws the model as part of the cockpit, with the cockpit lights, shadows and daylight; normal and roughness/metallic maps give the surface its look;
-- the screen, its black border and a faint reflection on the glass are drawn by the mod in the model's screen opening (screen brightness: BRIGHTNESS in the menu).
+- DCS renders the glass reflections. Screen brightness and theme are independent.
 
 There is also a "drawn phone": `model = false` in phone_user.lua (section 8). It is a stack of a few hundred thin slices (an 11 mm case with a raised rim and a black holder, worn textures 1024 x 2048); its position, angle and size can be adjusted in the cockpit and saved (section 4), but it cannot be clicked.
 
@@ -23,9 +45,9 @@ There is also a "drawn phone": `model = false` in phone_user.lua (section 8). It
 | Area | Contents |
 | --- | --- |
 | Status bar | mission local time, GPS fix, signal bars, battery (runs down slowly during the flight, stops at 5%; decoration only) |
-| Map | light paper-map style: sea, lakes, rivers (light blue fill, dark blue shore), contour lines (brown, every fifth thicker), kilometre grid, towns (yellow dot and name), airfields (magenta circle, name, runways), mission route (red line, numbered waypoints), active waypoint (magenta circle and magenta direct line), ownship arrow and dashed track line ahead |
-| Map buttons | compass top left (turns with the map; TRK UP / N UP below it), menu button (three lines) top right, zoom + / - on the right, scale bar bottom left |
-| Navigation panel | arrow in a green square pointing to the active waypoint (relative to the track); waypoint number; distance (large) and time to go ETE (large, green); ground speed, altitude; track TRK / bearing BRG (true); ETA |
+| Map | Coastlines, contours, towns, airfields, route and a compass ring around your aircraft |
+| Top | Guidance card with target and steering data. Ground speed and altitude on the left, zoom and orientation on the right |
+| Bottom | Time remaining (ETE), distance and estimated arrival time (ETA) |
 
 **Map modes**: track up (default; ownship low on the screen, more map ahead) or north up (ownship centred). Seven zoom steps: the screen height covers 2.5 / 5 / 10 / 20 / 40 / 80 / 160 km; default 20 km.
 
@@ -44,7 +66,7 @@ There is also a "drawn phone": `model = false` in phone_user.lua (section 8). It
 1. Right-click the ZIP > "Extract All" to a normal folder. Install.cmd, Install.ps1, PackageTools.ps1, SavedGames and DCSWorld must be side by side. Do not run it from inside the archive window.
 2. Quit DCS and double-click `Install.cmd`.
 3. The installer lists the DCS user folders (for example `C:\Users\you\Saved Games\DCS`) and game folders (for example `D:\DCS World`) it finds: Enter takes the first, a number another, or paste a full path.
-4. It checks the package files, backs up the files it will replace, then copies the mod. `Installed Su-25A Phone Nav 1.0.0` means done.
+4. It checks the package files, backs up the files it will replace, then copies the mod. `Installed Su-25A Phone Nav 1.2.0` means done.
 
 The installer does **not** change Export.lua, autoexec.cfg or MissionScripting.lua and puts no hook into Scripts/Hooks; in the game folder it only adds the Quaggles input injector when it is missing (if you have the F-15C DL or MiG-29S SA mods it is already there and is left as it is).
 
@@ -84,9 +106,12 @@ Click the menu button (three lines) at the top right of the map, or tap the OK k
 | COURSE (CRS) WP n | inbound course for the active waypoint; its course or OFF on the right (section 6) |
 | CLEAR COURSE WP n | removes that course (when there is one) |
 | BACK TO ROUTE | from a temporary point back to the route (when flying to a temporary point) |
-| MAP | track up / north up (the menu stays open, state on the right) |
+| MAP VIEW | TOP or tilted 2.5D |
+| ORIENTATION | Track up or north up in TOP only |
+| THEME | LIGHT or DARK |
 | CONTOUR LINES | contour lines on / off (the menu stays open) |
-| BRIGHTNESS | screen brightness DAY / DIM / NIGHT (the menu stays open) |
+| BRIGHTNESS | 100% → 75% → 55% → 40% → 28% → 18% → 11% → 6% |
+| MOUNT SHAKE (G LOAD) | OFF / LOW / NORMAL / STRONG |
 | DIAG PAGE | the diagnostics page (section 10) |
 | PHONE POSITION (CAL) | adjust the phone position (section 4; only with `model = false`) |
 | RESET PHONE POSITION | default position (with `model = false` after an adjustment; asks for confirmation) |
@@ -191,8 +216,8 @@ Advanced (also only with `model = false`): create `DCS user folder/Mods/tech/SU2
 - **Grid**: light grey-violet kilometre grid (map grid north); its spacing follows the scale bar.
 - **Towns**: yellow dots, names from the map's towns.lua (about 1700 in the Caucasus), thinned by screen position; more show when you zoom in.
 - **Airfields**: magenta circle and name; dark grey lines are the real runways.
-- **Route**: red line and white waypoints with red rings and numbers; the active waypoint has an extra magenta ring and a magenta direct line from you.
-- **Ownship**: blue arrow pointing along the motion (GPS track; nose direction at low speed), dashed line ahead along the track.
+- **Route** A green guidance line connects your aircraft to the active waypoint.
+- **Ownship** TOP uses a small arrow. 2.5D shows the Su-25A from above and behind. The dashed line extends your track.
 
 The map is built in tiles around you; `LOADING MAP...` at the bottom of the screen means tiles are still being built, usually a few seconds (it depends on the speed of the DCS terrain interface; see the SAMPLE line of the DIAG page).
 
@@ -211,8 +236,8 @@ An inbound course is "from which direction to reach the waypoint": the phone no 
 
 **In flight**:
 
-- Map: a solid magenta line from the waypoint back along the inbound direction, V-shaped arrows on it pointing to the waypoint, a short dashed part beyond the waypoint; the magenta direct line from you to the waypoint is no longer drawn.
-- Third line of the navigation panel: `CRS 270  XTK 1.2 km R` - XTK is your distance from the course line, R means you are right of it (looking along the course), L left.
+- Map: a solid magenta line from the waypoint back along the inbound direction, V-shaped arrows on it pointing to the waypoint, a short dashed part beyond the waypoint
+- Top guidance card: `CRS 270  XTK 1.2 km R` - XTK is your distance from the course line, R means you are right of it (looking along the course), L left.
 - Deviation bar (the white bar below the map): the magenta needle shows on which side the course line is - fly towards the needle; centred means on the line. Full scale is 2.5 km beyond 15 km from the waypoint and 1 km inside (imperial 1 NM / 0.5 NM), shown at the right end of the bar; TO at the left end means before the waypoint, FR (red) past it.
 - The large green arrow intercepts at up to 60 degrees when far off the line and flattens out as you get close, joining the line smoothly; distance, ETE and ETA stay straight-line values.
 
@@ -252,7 +277,7 @@ The first format shown is set with `coord_format` (section 8); later in the same
 
 **3. Mark the present position**: **MARK PRESENT POSITION** in the menu saves where you are as a temporary point (MARK) without changing the active point - to come back to a target you saw or where you were shot at.
 
-**Flying to a temporary point**: the navigation panel shows `U3 COORD` and the like; cyan text at the top of the map reads `DIRECT U3`. NEXT POINT / PREVIOUS POINT (or left / right) step between temporary points. A temporary point is never passed automatically: the phone keeps pointing at it when you get there (to orbit and search).
+**Flying to a temporary point**: the guidance card shows `U3 COORD` and the like; cyan text at the top of the map reads `DIRECT U3`. NEXT POINT / PREVIOUS POINT (or left / right) step between temporary points. A temporary point is never passed automatically: the phone keeps pointing at it when you get there (to orbit and search).
 
 **Back to the route**: **BACK TO ROUTE** in the menu (or hold OK on the map) returns to the waypoint you were flying to when you left the route (`ROUTE WP 3` at the bottom of the screen).
 
@@ -262,6 +287,10 @@ Create `DCS user folder/Mods/tech/SU25A_PHONE/phone_user.lua` (read as data only
 
 ```lua
 return {
+    view = "top",              -- "top" / "2.5d"
+    theme = "light",           -- "light" / "dark"
+    brightness = 1,            -- 1 = 100%, 8 = 6%
+    shake = "strong",          -- "off" / "low" / "normal" / "strong"
     units = "imperial",        -- NM, kt, ft (default "metric")
     zoom = 3,                  -- zoom on entering the cockpit: 1-7 = 2.5/5/10/20/40/80/160 km, default 4
     north_up = true,           -- north up on entering the cockpit (default track up)
@@ -311,7 +340,7 @@ With the 3D phone, the case and holder are lit by the DCS cockpit lighting; `tex
 - **Towns**: the Sinai map has no towns.lua and shows airfields and terrain only; for third-party maps it depends on the map's author.
 - **Performance**: the map is rebuilt only when you reach a new area, change the zoom or toggle contour lines, with at most about 2.5 ms per update (adjustable); a normal update takes about 0.1-0.2 ms. dcs.log has a perf line every 60 s.
 - Drawn in the cockpit with the DCS indicator stencil clipping the map to the screen, as the radar screens of the A-4E and other mods do.
-- **The 3D phone**: case and holder are a 3D model file (EDM) given to DCS as the shape of the mod's own cockpit main panel. Colour times ambient occlusion is stored as DXT1, the normal map as BC5, roughness and metallic as a `_RoughMet` texture; the material settings are those of ED's own cockpit material (the ejection seat). The screen (the map) is drawn by the indicator in the model's screen opening; the model stays at least 2.4 mm behind the screen. Mouse clicks use a set of click boxes over the screen in the model; the phone decides from the position and from what it shows at that moment what a click does.
+- **3D phone** The display sits 1 mm above the backing, with 2 mm to the glass and another 0.1 mm to the surface marks. The mount, screen and click targets move together under load.
 - **The drawn phone (`model = false`)**: DCS indicators draw flat shapes only, so case, holder and arm are a few hundred slices parallel to the screen, drawn back to front; thickness and holder stay right when you move your head (TrackIR / VR). Its two textures are TGA files in the Textures folder.
 - **Lighting**: the 3D phone is lit and shadowed like the rest of the cockpit; the screen gives its own light. The drawn phone gets no cockpit light or shadow (fixed shading, light from above); its night darkening estimates the sun elevation without the mission date (cockpit scripts cannot read it): equinox sun, solar noon at 12:30 local time, so dusk may start an hour or two early or late; `night_body = false` turns it off.
 
@@ -331,15 +360,15 @@ DIAG PAGE in the menu (or the optional "Page MAP / DIAG" key) shows the diagnost
 | GS TRK HDG / ALT AGL | ground speed, track, heading (within a few degrees of the track, true); altitude and height above ground; at the end TRUE or the variation VAR +6.0 / VAR ? (section 8) |
 | WP | active point / number of points (or U1-U9), distance; USR number of temporary points; MODE 0 map, 1 course, 2 cursor, 3 coordinates, M when a menu is open |
 | UPDATE / GRID | time of this update; grid spacing |
-| STRING PARAMETERS OK | visible = text parameters display correctly |
+| G / LAT / AOA / SHAKE | Vertical and lateral load, angle of attack and shake setting. G ? indicates missing load data |
 | UPDATES N (orange) | number parameters display correctly; if only this line shows and the rest is empty, send a screenshot and dcs.log to the author |
 
 ## 11. Troubleshooting
 
 Search `DCS user folder/Logs/dcs.log` for `SU25PHONE`. Expected lines:
 
-- `phone page v1.0.0 built: ... elements (3D model Shapes/SU25A_PHONE_MODEL.edm), pose 0.0450 -0.2280 0.5925 pitch 12.0 scale 1.00, ..., general, textures .../Textures/` (`(... body slices)` with `model = false`)
-- `device initialized v1.0.0; Su-25 only; device=115 commands=32460-32499 and clicks 32601-32768; ...; coordinates DDM; bearings true; textures true; night body true; 3D model on (position fixed, CAL off)` (`holder arm shown` with `model = false`)
+- `phone page v1.2.0 built: ... elements (3D model Shapes/SU25A_PHONE_MODEL.edm), pose 0.0450 -0.2280 0.5925 pitch 12.0 scale 1.00, ..., general, textures .../Textures/` (`(... body slices)` with `model = false`)
+- `device initialized v1.2.0; Su-25 only; device=115 commands=32460-32499 and clicks 32601-32768; ...; coordinates DDM; bearings true; textures true; night body true; 3D model on (position fixed, CAL off)` (`holder arm shown` with `model = false`)
 - `map data: terrain 'Caucasus' module ok, N airfields (M runways), N towns from ...towns.lua, N route points`
 - then a `perf: ...` line every 60 s.
 

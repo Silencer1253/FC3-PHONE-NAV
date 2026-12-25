@@ -1,6 +1,6 @@
 declare_plugin("SU25A_PHONE", {
     installed = true, dirName = current_mod_path,
-    displayName = _("Su-25A Phone Nav"), version = "1.0.0",
+    displayName = _("Su-25A Phone Nav"), version = "1.2.0",
     state = "installed", developerName = "Silencer1253",
     info = _("Smartphone moving-map navigation in the Flaming Cliffs Su-25A cockpit"),
     load_immediately = true,

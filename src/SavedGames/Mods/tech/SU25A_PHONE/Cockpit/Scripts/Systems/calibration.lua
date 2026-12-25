@@ -87,6 +87,8 @@ function M.reset()
     dirty=true;publish()
 end
 function M.is_active() return active end
+-- current offsets (dx/dy/dz m; roll/pitch/yaw deg), read only
+function M.values() return values end
 -- True when nothing is changed from the default (no offsets, base size).
 function M.is_default()
     if math.abs(scale-size.base)>1e-4 then return false end

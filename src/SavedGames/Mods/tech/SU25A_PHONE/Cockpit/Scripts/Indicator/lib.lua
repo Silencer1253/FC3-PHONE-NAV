@@ -22,7 +22,15 @@ function L.alpha(c,a) return {c[1],c[2],c[3],a} end
 
 local function apply_clip(e,mode)
     if mode=='mask' and L.clip then e.h_clip_relation=h_clip_relations.REWRITE_LEVEL;e.level=L.level
-    elseif mode=='map' and L.clip then e.h_clip_relation=h_clip_relations.COMPARE;e.level=L.level
+    elseif mode=='map' and L.clip then
+        e.h_clip_relation=h_clip_relations.COMPARE;e.level=L.level
+        -- No depth test: the 2.5D ground plane reaches behind the glass, where
+        -- the phone model / black glass would hide it. The screen mask keeps
+        -- its depth test, so cockpit parts in front still cover the map.
+        e.z_enabled=false
+    elseif mode=='clip2' and L.clip then
+        -- second stencil level (L.stencil(...,1)): the glass outline
+        e.h_clip_relation=h_clip_relations.COMPARE;e.level=L.level+1
     else e.h_clip_relation=h_clip_relations.NULL end
 end
 local function base(e,name,parent,pos,params,controllers)
@@ -38,9 +46,10 @@ function L.gate(list)
     return params,controllers
 end
 function L.param(params,name) params[#params+1]=name;return #params-1 end
-function L.node(name,parent,pos_mm,params,controllers)
+function L.node(name,parent,pos_mm,params,controllers,rot)
     local e=CreateElement 'ceSimple'
     base(e,name,parent,pos_mm and {L.m(pos_mm[1]),L.m(pos_mm[2]),L.m(pos_mm[3] or 0)} or nil,params,controllers)
+    if rot then e.init_rot=rot end
     Add(e)
     return name
 end
@@ -63,16 +72,35 @@ function L.turn(name,parent,param,gain,gates,pos_mm)
     controllers[#controllers+1]={'rotate_using_parameter',L.param(params,param),gain or 1}
     return L.node(name,parent,nil,params,controllers)
 end
+-- Reuse transforms, geometry and text controllers. Only the coloured leaves
+-- are switched, using the same range controller as page visibility.
+local variants={}
+function L.palette(cfg)
+    for key,color in pairs(cfg.dark) do
+        color[4]=color[4] or cfg.colors[key][4]
+        variants[cfg.colors[key]]=color
+    end
+end
+local function themed(draw,color,params,controllers)
+    if not variants[color] then return draw("",color,params,controllers) end
+    for i,tint in ipairs({color,variants[color]}) do
+        local p,c={unpack(params or {})},{unpack(controllers or {})}
+        c[#c+1]={"parameter_in_range",L.param(p,"PH_DARK"),i-1.5,i-0.5}
+        draw(i==1 and "" or "_DARK",tint,p,c)
+    end
+end
 -- Mesh from millimetre vertices.
 function L.mesh(name,parent,verts,indices,color,params,controllers,clip)
-    local e=CreateElement 'ceMeshPoly'
-    base(e,name,parent,nil,params,controllers)
     local v={}
     for i,p in ipairs(verts) do v[i]={L.m(p[1]),L.m(p[2])} end
-    e.primitivetype='triangles';e.vertices=v;e.indices=indices;e.material=L.mat(color)
-    e.additive_alpha=false
-    apply_clip(e,clip)
-    Add(e)
+    themed(function(suffix,tint,p,c)
+        local e=CreateElement 'ceMeshPoly'
+        base(e,name..suffix,parent,nil,p,c)
+        e.primitivetype='triangles';e.vertices=v;e.indices=indices;e.material=L.mat(tint)
+        e.additive_alpha=false
+        apply_clip(e,clip)
+        Add(e)
+    end,color,params,controllers)
     return name
 end
 -- Slices of the 3D body: a mesh in a plane parallel to the screen, z mm
@@ -97,7 +125,8 @@ function L.tmat(file,c)
     if not tmats[k] then tmats[k]=MakeMaterial(L.texdir..file,c) end
     return tmats[k]
 end
-function L.tmesh(name,parent,verts,indices,z,file,map,color,params,controllers)
+-- level2: clip to the second stencil level (L.stencil(...,1)).
+function L.tmesh(name,parent,verts,indices,z,file,map,color,params,controllers,level2)
     local e=CreateElement 'ceTexPoly'
     base(e,name,parent,(z~=0) and {0,0,L.m(z)} or nil,params,controllers)
     local v,uv={},{}
@@ -107,7 +136,20 @@ function L.tmesh(name,parent,verts,indices,z,file,map,color,params,controllers)
     end
     e.vertices=v;e.indices=indices;e.tex_coords=uv;e.material=L.tmat(file,color)
     e.additive_alpha=false;e.use_mipfilter=true
-    apply_clip(e,nil)
+    apply_clip(e,level2 and 'clip2' or nil)
+    Add(e)
+    return name
+end
+-- Invisible stencil mask (stencil level L.level + offset), as the masks of
+-- ED's HUDs (isvisible = false, REWRITE_LEVEL); it keeps its depth test.
+function L.stencil(name,parent,verts,indices,offset)
+    local e=CreateElement 'ceMeshPoly'
+    base(e,name,parent,nil,nil,nil)
+    local v={}
+    for i,p in ipairs(verts) do v[i]={L.m(p[1]),L.m(p[2])} end
+    e.primitivetype='triangles';e.vertices=v;e.indices=indices;e.material=L.mat({0,0,0,255})
+    e.isvisible=false
+    e.h_clip_relation=h_clip_relations.REWRITE_LEVEL;e.level=L.level+(offset or 0)
     Add(e)
     return name
 end
@@ -198,16 +240,18 @@ L.BOLD={{-0.06,0},{0.06,0},{0,0}}
 function L.text(name,parent,x,y,size,color,alignment,value,format,params,controllers,clip,passes)
     local h=L.m(size)
     local defs={h,h*L.CHAR_W,0,0}
-    for k,pass in ipairs(passes or L.ONE) do
-        local e=CreateElement 'ceStringPoly'
-        base(e,name..'_'..k,parent,{L.m(x+pass[1]),L.m(y+pass[2]),0},params,controllers)
-        e.material=L.font(color)
-        e.alignment=alignment or 'LeftCenter';e.stringdefs=defs
-        if format then e.formats={format} else e.value=value end
-        e.additive_alpha=false
-        apply_clip(e,clip)
-        Add(e)
-    end
+    themed(function(suffix,tint,params,controllers)
+        for k,pass in ipairs(passes or L.ONE) do
+            local e=CreateElement 'ceStringPoly'
+            base(e,name..suffix..'_'..k,parent,{L.m(x+pass[1]),L.m(y+pass[2]),0},params,controllers)
+            e.material=L.font(tint)
+            e.alignment=alignment or 'LeftCenter';e.stringdefs=defs
+            if format then e.formats={format} else e.value=value end
+            e.additive_alpha=false
+            apply_clip(e,clip)
+            Add(e)
+        end
+    end,color,params,controllers)
 end
 -- Text from a parameter: format "%s" for string parameters, numeric formats otherwise.
 function L.ptext(name,parent,x,y,size,color,alignment,format,param,gates,clip,passes)

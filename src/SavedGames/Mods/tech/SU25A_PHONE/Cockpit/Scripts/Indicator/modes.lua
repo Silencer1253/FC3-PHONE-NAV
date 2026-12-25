@@ -99,11 +99,11 @@ L.text("PH_CDI_TO",CD,cx-H-6.6,cy,1.9,K.CDI_DOT,"CenterCenter","TO",nil,L.gate({
 L.text("PH_CDI_FR",CD,cx-H-6.6,cy,1.9,K.RED,"CenterCenter","FR",nil,L.gate({{"PH_CDI_FROM",.5,1.5}}))
 L.ptext("PH_CDI_SC",CD,cx+H+7.4,cy,1.6,K.CDI_DOT,"RightCenter","%s","PH_CDI_S")
 
--- A user point is active: tag at the top of the map (no screen or menu open),
--- between the compass and the menu button.
+-- A user point is active: tag under the guidance card (no screen or menu
+-- open), right of the speed disc.
 local UA=L.node("PH_UA",NAV,nil,L.gate({{"PH_USR_ON",.5,1.5},{"PH_MODE",-.1,.1},{"PH_MENU_ON",-.5,.5}}))
-L.poly("PH_UA_BG",UA,L.rrect_pts(0,65.6,42,5.0,2.5,4),{10,12,16,210})
-L.ptext("PH_UA_T",UA,0,65.6,1.8,K.USER,"CenterCenter","%s","PH_USR_S",nil,nil,L.BOLD)
+L.poly("PH_UA_BG",UA,L.rrect_pts(5.5,46.4,40,5.0,2.5,4),{10,12,16,210})
+L.ptext("PH_UA_T",UA,5.5,46.4,1.9,K.USER,"CenterCenter","%s","PH_USR_S",nil,nil,L.BOLD)
 
 -- Menu: title bar and up to cfg.menu.rows rows of label (left) and value
 -- (right, cyan); the menu top is PH_MENU_Y, the highlight PH_MENU_HY.
@@ -122,10 +122,10 @@ local hl=L.mover("PH_MENU_HL",MT,nil,"PH_MENU_HY")
 L.poly("PH_MENU_HLB",hl,L.rrect_pts(0,0,63,MC.row-0.6,1.0,2),{60,210,240,95})
 L.poly("PH_MENU_HLM",hl,{{-31.5,-(MC.row-0.6)/2},{-30.3,-(MC.row-0.6)/2},{-30.3,(MC.row-0.6)/2},{-31.5,(MC.row-0.6)/2}},K.HILITE)
 for i=1,MC.rows do
-    L.ptext("PH_MENU_L"..i,MT,-29.2,MC.row_y(i),2.35,K.WHITE,"LeftCenter","%s","PH_MENU_"..i.."_S",nil,nil,L.BOLD)
+    L.ptext("PH_MENU_L"..i,MT,-29.2,MC.row_y(i),2.6,K.WHITE,"LeftCenter","%s","PH_MENU_"..i.."_S",nil,nil,L.BOLD)
     -- value: text, or a number (a true course, "%03.0f") in its own element
-    L.ptext("PH_MENU_V"..i,MT,29.5,MC.row_y(i),2.2,K.USER,"RightCenter","%s","PH_MENU_"..i.."_V",{{"PH_MENU_"..i.."_K",-.5,.5}},nil,L.BOLD)
-    L.ptext("PH_MENU_VN"..i,MT,29.5,MC.row_y(i),2.2,K.USER,"RightCenter","%03.0f","PH_MENU_"..i.."_N",{{"PH_MENU_"..i.."_K",.5,1.5}},nil,L.BOLD)
+    L.ptext("PH_MENU_V"..i,MT,29.5,MC.row_y(i),2.45,K.USER,"RightCenter","%s","PH_MENU_"..i.."_V",{{"PH_MENU_"..i.."_K",-.5,.5}},nil,L.BOLD)
+    L.ptext("PH_MENU_VN"..i,MT,29.5,MC.row_y(i),2.45,K.USER,"RightCenter","%03.0f","PH_MENU_"..i.."_N",{{"PH_MENU_"..i.."_K",.5,1.5}},nil,L.BOLD)
 end
 
 -- Touch buttons (3D model; the device turns clicks on them into keys).
@@ -152,6 +152,6 @@ L.text("PH_SOFT_OKT",SB,21.9,SF.y,2.8,K.WHITE,"CenterCenter","OK",nil,nil,nil,ni
 
 -- Short messages (MARK U3 SAVED, ROUTE WP 3, INVALID ...).
 local TO=L.node("PH_TOAST",NAV,nil,L.gate({{"PH_TOAST_ON",.5,1.5}}))
-L.poly("PH_TOAST_BG",TO,L.rrect_pts(0,-33.8,56,5.6,2.8,4),{10,12,16,210})
-L.ptext("PH_TOAST_T",TO,0,-33.8,2.3,K.WHITE,"CenterCenter","%s","PH_TOAST_S",nil,nil,L.BOLD)
+L.poly("PH_TOAST_BG",TO,L.rrect_pts(0,-33.8,62,6.6,3.3,4),{10,12,16,210})
+L.ptext("PH_TOAST_T",TO,0,-33.8,2.8,K.WHITE,"CenterCenter","%s","PH_TOAST_S",nil,nil,L.BOLD)
 end

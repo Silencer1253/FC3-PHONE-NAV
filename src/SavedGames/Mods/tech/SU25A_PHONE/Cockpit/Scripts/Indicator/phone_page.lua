@@ -10,6 +10,12 @@ local L=dofile(base.."Indicator/lib.lua")
 -- textures by full path, like ED's Combined Arms indicators (no ".." in the path)
 local root,hits=base:gsub("[Cc]ockpit[/\\][Ss]cripts[/\\]*$","")
 local texdir=(hits==1 and root or base.."../../").."Textures/"
+if opt.model then
+    -- Let the underlying lens contribute when the cockpit draws glass first.
+    cfg.colors.PAPER[4]=196
+    cfg.dark.PAPER={31,45,64,154}
+end
+L.palette(cfg)
 L.setup(geo.scale,opt.clip,23,texdir)
 
 local function simple(name,parent,pos,rot,params,controllers)
@@ -42,18 +48,35 @@ simple("PH_CAL_YB","PH_CAL_Y",nil,{0,0,90})
 simple("PH_CAL_ZA","PH_CAL_YB",nil,{0,0,90})
 simple("PH_CAL_Z","PH_CAL_ZA",nil,nil,{"PH_CAL_DZ"},{{"move_up_down_using_parameter",0,1}})
 simple("PH_CAL_ZB","PH_CAL_Z",nil,{0,0,-90})
-simple("PH_PLANE","PH_CAL_ZB",{0,0,0})
+-- Holder shake (Systems/shake.lua): roll, pitch and yaw about the clamp ring
+-- on the tube (cfg.phone.tube, phone mm; z + = behind the glass), the same
+-- frame turns as calibration. The EDM follows this same rotation order.
+local T=cfg.phone.tube
+simple("PH_SHK_AT","PH_CAL_ZB",{L.m(T.x),L.m(T.y),L.m(T.z)})
+simple("PH_SHK_R","PH_SHK_AT",nil,nil,{"PH_SHK_ROLL"},{{"rotate_using_parameter",0,1}})
+simple("PH_SHK_PA","PH_SHK_R",nil,{0,90,0})
+simple("PH_SHK_P","PH_SHK_PA",nil,nil,{"PH_SHK_PITCH"},{{"rotate_using_parameter",0,1}})
+simple("PH_SHK_PB","PH_SHK_P",nil,{0,-90,0})
+simple("PH_SHK_YA","PH_SHK_PB",nil,{0,0,-90})
+simple("PH_SHK_Y","PH_SHK_YA",nil,nil,{"PH_SHK_YAW"},{{"rotate_using_parameter",0,1}})
+simple("PH_SHK_YB","PH_SHK_Y",nil,{0,0,90})
+simple("PH_SHK_BACK","PH_SHK_YB",{-L.m(T.x),-L.m(T.y),-L.m(T.z)})
+-- Keep the pivot fixed. Only the screen and its dimmer move into the case.
+simple("PH_PLANE","PH_SHK_BACK",{0,0,opt.model and L.m(cfg.stack.display_z) or 0})
 
--- Everything of the phone hangs under PH_PHONE (shown/hidden as a whole).
-local p,c=L.gate({{"PH_VIS",.5,1.5}})
+-- Surface marks are independent of this powered display.
+local gates={{"PH_VIS",.5,1.5}}
+-- On the EDM expose the physical backing when the display is off.
+if opt.model then gates[#gates+1]={"PH_SCREEN",.5,1.5} end
+local p,c=L.gate(gates)
 L.node("PH_PHONE","PH_PLANE",nil,p,c)
 
 local function build(file,...) return dofile(base.."Indicator/"..file)(L,cfg,...) end
--- Draw order = depth order (body3d.lua): everything behind the glass, the
--- screen in the glass plane, reflections, then what stands in front of it.
+-- Draw the display before the outer surface. The EDM renders its own lens.
 local body=build("body3d.lua",opt)
 body.back()                     -- holder arm/ring, spine, jaws, case, black glass
 build("map.lua",opt)            -- screen, map layers, overlays (NAV page)
+build("hud.lua",opt)            -- guidance card, speed disc, altitude
 build("modes.lua")              -- course box, map cursor box, coordinate editor, deviation bar, messages
 build("ui.lua")                 -- status bar, bottom panel, DIAG page, screen off / dimming
 body.glass()                    -- reflections on the glass

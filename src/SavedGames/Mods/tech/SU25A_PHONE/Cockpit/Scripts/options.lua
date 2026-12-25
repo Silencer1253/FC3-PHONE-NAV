@@ -15,6 +15,10 @@
 --     night_body = true,         -- false: no darkening of the case and holder at dusk / night
 --     coord_format = "DDM",      -- first format of the coordinate editor: "DDM", "DMS" or "MGRS"
 --     bearings = "true",         -- "magnetic": tracks, bearings and courses magnetic (variation from the base data)
+--     brightness = 1,            -- start brightness level 1-8 (1 = full, 8 = darkest)
+--     view = "top",              -- "top" or "2.5d" (track up)
+--     theme = "light",           -- "light" or "dark"
+--     shake = "strong",          -- holder shake under G load: "off", "low", "normal", "strong"
 --   }
 local function read_table(path)
     if loadfile then
@@ -28,8 +32,8 @@ local function read_table(path)
     return ok and type(t)=="table" and t or nil
 end
 return function(scripts)
-    local o={model=true,after_posteffects=false,clip=true,units="metric",zoom=nil,north_up=false,contours=true,budget_ms=2.5,
-        textures=true,night_body=true,coord_format="DDM",bearings="true"}
+    local o={view="top",theme="light",model=true,after_posteffects=false,clip=true,units="metric",zoom=nil,north_up=false,contours=true,budget_ms=2.5,
+        textures=true,night_body=true,coord_format="DDM",bearings="true",brightness=1,shake="strong"}
     local u=read_table(scripts.."../../phone_user.lua")
     if u then
         if type(u.model)=="boolean" then o.model=u.model end
@@ -44,6 +48,10 @@ return function(scripts)
         if type(u.night_body)=="boolean" then o.night_body=u.night_body end
         if u.coord_format=="DDM" or u.coord_format=="DMS" or u.coord_format=="MGRS" then o.coord_format=u.coord_format end
         if u.bearings=="true" or u.bearings=="magnetic" then o.bearings=u.bearings end
+        if type(u.brightness)=="number" and u.brightness==u.brightness then o.brightness=math.max(1,math.min(8,math.floor(u.brightness))) end
+        if u.view=="2.5d" then o.view=u.view end
+        if u.theme=="dark" then o.theme=u.theme end
+        if u.shake=="off" or u.shake=="low" or u.shake=="normal" or u.shake=="strong" then o.shake=u.shake end
     end
     o.user_file=u~=nil
     return o

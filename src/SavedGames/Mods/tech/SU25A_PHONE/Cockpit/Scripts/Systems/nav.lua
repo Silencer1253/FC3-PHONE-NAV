@@ -19,7 +19,7 @@ local imperial=opt.units=="imperial"
 local MAXU=cfg.user_points
 local p={
     dir_on=P("PH_DIR_ON"),rel=P("PH_REL_ROT"),wp=P("PH_WP_S"),dist=P("PH_DIST_S"),ete=P("PH_ETE_S"),
-    gs=P("PH_GS_S"),alt=P("PH_ALT_S"),l3=P("PH_L3_S"),eta=P("PH_ETA_S"),
+    gs=P("PH_GS_N"),alt=P("PH_ALT_S"),l3=P("PH_L3_S"),eta=P("PH_ETA_S"),
     cdi_on=P("PH_CDI_ON"),cdi_x=P("PH_CDI_X"),cdi_from=P("PH_CDI_FROM"),cdi_s=P("PH_CDI_S"),
     usr_on=P("PH_USR_ON"),usr_s=P("PH_USR_S"),
 }
@@ -154,12 +154,13 @@ end
 -- own = {x,z,alt,gs,trk}; now = seconds of the day.
 function M.update(own,now)
     local route=W.route
+    -- speed: a number for the speed disc ("%.0f" element; the unit is drawn by the page)
     if imperial then
-        p.gs:set(string.format("%.0f kt",own.gs*1.943844))
-        p.alt:set(string.format("ALT %.0f ft",own.alt*3.28084))
+        p.gs:set(math.floor(own.gs*1.943844+.5))
+        p.alt:set(string.format("%.0f ft",own.alt*3.28084))
     else
-        p.gs:set(string.format("%.0f km/h",own.gs*3.6))
-        p.alt:set(string.format("ALT %.0f m",own.alt))
+        p.gs:set(math.floor(own.gs*3.6+.5))
+        p.alt:set(string.format("%.0f m",own.alt))
     end
     local w=M.current()
     p.usr_on:set(M.kind=="usr" and w and 1 or 0)
@@ -204,7 +205,7 @@ function M.update(own,now)
     p.dir_on:set(1)
     p.rel:set(-((steer or brg)-own.trk))
     local label=w.tag..(w.name and (" "..w.name) or "")
-    p.wp:set(label:sub(1,11))
+    p.wp:set(label:sub(1,12))
     p.usr_s:set(w.kind=="usr" and ("DIRECT "..w.tag..((#route>=2) and "   HOLD OK: ROUTE" or "")) or "")
     p.dist:set(M.dist_text(dist))
     if w.crs then

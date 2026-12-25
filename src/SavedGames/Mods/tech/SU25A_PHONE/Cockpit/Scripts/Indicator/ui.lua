@@ -9,7 +9,7 @@ local NAV=L.node("PH_NAV_UI",PH,nil,p,c)
 
 -- Status bar: clock left, camera hole, signal / GPS / battery right.
 local sy=(cfg.status.y0+cfg.status.y1)/2
-L.ptext("PH_CLOCK",PH,-30.2,sy,2.7,K.WHITE,"LeftCenter","%s","PH_TIME_S",nil,nil,L.BOLD)
+L.ptext("PH_CLOCK",PH,-30.2,sy,3.1,K.WHITE,"LeftCenter","%s","PH_TIME_S",nil,nil,L.BOLD)
 L.poly("PH_CAMERA",PH,L.circle_pts(0,sy+0.2,1.15,12),{24,24,30,255})
 L.poly("PH_CAMERA_LENS",PH,L.circle_pts(0,sy+0.2,0.45,8),{40,44,60,255})
 -- battery: outline, level bar (stepped by the device: 1..5), nub
@@ -36,27 +36,19 @@ local vg,ig=L.band(L.circle_pts(7.2,sy,1.3,16),L.circle_pts(7.2,sy,0.95,16))
 L.mesh("PH_GPS_RING",PH,vg,ig,K.GREEN,L.gate({{"PH_GPS",.5,1.5}}))
 L.mesh("PH_GPS_RING_OFF",PH,vg,ig,K.LIGHT,L.gate({{"PH_GPS",-.5,.5}}))
 
--- Bottom navigation panel (rounded bottom corners like the screen).
+-- Bottom bar (rounded bottom corners like the screen): a light card with the
+-- time and distance to go (large) and the arrival time under them. The
+-- direction arrow, the point, speed and altitude are over the map (hud.lua).
 local P0,P1=cfg.panel.y0,cfg.panel.y1
 L.poly("PH_PANEL",NAV,{{-34,P1},{34,P1},{34,P0+3.5},{-34,P0+3.5}},K.PANEL)
 L.poly("PH_PANEL_LOW",NAV,L.rrect_pts(0,P0+3.5,68,7,cfg.screen.r,5),K.PANEL)
-L.line("PH_PANEL_SEP",NAV,{{-34,P1-0.15,34,P1-0.15}},0.3,{60,62,68,255},nil,nil,nil,0)
--- Direction box: arrow to the active waypoint relative to the track.
-local ax,ay=-24.3,-58.6
-L.poly("PH_DIR_BOX",NAV,L.rrect_pts(ax,ay,15,15,2.3,4),K.PANEL_BOX,L.gate({{"PH_DIR_ON",.5,1.5}}))
-local dir=L.turn("PH_DIR_T",NAV,"PH_REL_ROT",1,{{"PH_DIR_ON",.5,1.5}},{ax,ay})
-L.poly("PH_DIR_HEAD",dir,{{0,5.2},{3.6,1.2},{-3.6,1.2}},K.WHITE)
-L.poly("PH_DIR_SHAFT",dir,{{-1.25,1.3},{1.25,1.3},{1.25,-4.6},{-1.25,-4.6}},K.WHITE)
-L.text("PH_DIR_NONE",NAV,ax,ay,2.2,K.LIGHT,"CenterCenter","NO ROUTE",nil,L.gate({{"PH_DIR_ON",-.5,.5}}))
-L.ptext("PH_WP_TXT",NAV,ax,-70.3,2.4,K.WHITE,"CenterCenter","%s","PH_WP_S")
--- Distance and time to go (large), speed and altitude, track / bearing, ETA.
-local tx,rx=-14.3,31.3
-L.ptext("PH_DIST",NAV,tx,-54.6,5.0,K.WHITE,"LeftCenter","%s","PH_DIST_S",nil,nil,L.BOLD)
-L.ptext("PH_ETE",NAV,rx,-54.6,5.0,K.GREEN,"RightCenter","%s","PH_ETE_S",nil,nil,L.BOLD)
-L.ptext("PH_GS",NAV,tx,-63.3,3.0,K.WHITE,"LeftCenter","%s","PH_GS_S",nil,nil,L.BOLD)
-L.ptext("PH_ALT",NAV,rx,-63.3,3.0,K.WHITE,"RightCenter","%s","PH_ALT_S",nil,nil,L.BOLD)
-L.ptext("PH_L3",NAV,tx,-70.3,2.3,K.LIGHT,"LeftCenter","%s","PH_L3_S")
-L.ptext("PH_ETA",NAV,rx,-70.3,2.3,K.LIGHT,"RightCenter","%s","PH_ETA_S")
+local by=(P0+P1)/2
+L.poly("PH_BAR",NAV,L.rrect_pts(0,by-0.3,65,22.0,4.6,5),K.BAR)
+L.poly("PH_BAR_GRIP",NAV,L.rrect_pts(0,P1-2.3,8,0.9,0.45,2),{196,198,206,255})
+L.ptext("PH_ETE",NAV,-1.6,by+3.0,6.2,K.BAR_TEXT,"RightCenter","%s","PH_ETE_S",nil,nil,L.BOLD)
+L.poly("PH_BAR_DOT",NAV,L.circle_pts(0.3,by+3.0,0.45,8),K.BAR_SUB)
+L.ptext("PH_DIST",NAV,2.2,by+3.0,6.2,K.BAR_TEXT,"LeftCenter","%s","PH_DIST_S",nil,nil,L.BOLD)
+L.ptext("PH_ETA",NAV,0,by-5.7,3.6,K.BAR_SUB,"CenterCenter","%s","PH_ETA_S",nil,nil,L.BOLD)
 
 -- DIAG page (PAGE 0): raw state for troubleshooting.
 p,c=L.gate({{"PH_PAGE",-.1,.1}})
@@ -73,8 +65,10 @@ L.text("PH_DIAG_HINT",D,0,P0+4.2,2.0,K.LIGHT,"CenterCenter","OK: BACK TO MAP")
 
 -- Screen off: black display; brightness: darkening layers over the screen
 -- (the glass reflections come after this, body3d.lua).
+-- PH_DIM = brightness level - 1 (cfg.brightness: alpha per level).
 local scr=L.rrect_pts(0,0,cfg.screen.w,cfg.screen.h,cfg.screen.r,5)
-L.poly("PH_DIM1",PH,scr,{0,0,0,95},L.gate({{"PH_DIM",.5,1.5}}))
-L.poly("PH_DIM2",PH,scr,{0,0,0,165},L.gate({{"PH_DIM",1.5,2.5}}))
+for i,a in ipairs(cfg.brightness) do
+    if a>0 then L.poly("PH_DIM"..(i-1),PH,scr,{0,0,0,a},L.gate({{"PH_DIM",i-1.5,i-.5}})) end
+end
 L.poly("PH_OFF",PH,scr,K.BLACK,L.gate({{"PH_SCREEN",-.5,.5}}))
 end

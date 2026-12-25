@@ -1,4 +1,38 @@
-Su-25A Phone Nav 1.0.0 / installer revision 1
+Su-25A Phone Nav 1.2.0 | Silencer1253
+
+1.2.0 使用速览
+
+升级前先关闭 DCS，备份自定义的 phone_user.lua。用安装器装过旧版或测试版的用户，请先运行旧包的 Uninstall.cmd。完整解压新包，运行 Install.cmd，核对游戏目录和用户目录。手动安装请按《安装使用说明》第二节操作。
+
+进入 Su-25A 座舱后按 Alt+C，点顶部引导卡打开菜单。默认使用 3D 手机、俯视地图、浅色主题、100% 亮度和 STRONG 摇晃。菜单改动仅在本次座舱中有效。
+
+- 想看前方地形，点 MAP VIEW 切换到 2.5D。此时航迹朝上，ORIENTATION 显示 TRK LOCK。切回 TOP 恢复小箭头和之前的朝向。
+- 夜航时先用 THEME 切到 DARK，再用 BRIGHTNESS 逐档调暗。最低档再按一次回到 100%。
+- MOUNT SHAKE (G LOAD) 控制过载摇晃。若希望支架静止，选 OFF。3D 手机和绘制版均支持摇晃。
+- 3D 玻璃随座舱光照反射。划痕、微尘和污渍在同一外表面，SCREEN OFF 熄屏后仍可见。点击屏幕唤醒。
+
+要固定为斜视深色、40% 亮度，在 DCS 用户目录的 Mods/tech/SU25A_PHONE/phone_user.lua 中使用下例。已有文件请合并字段，只保留一个 return 表。旧配置中的 model = false 会启用绘制版，shake = "normal" 会覆盖新版默认强度。
+
+
+return { model = true, view = "2.5d", theme = "dark", brightness = 4, shake = "strong" }
+
+
+Quick start for 1.2.0
+
+Close DCS before upgrading and back up your custom phone_user.lua. If you installed a previous release or beta with the installer, run its Uninstall.cmd first. Extract the entire new archive, run Install.cmd and check both the game and profile folders. For manual installation see User_Guide.html, section 2.
+
+In the Su-25A cockpit press Alt+C and click the guidance card to open the menu. Defaults are the 3D phone, TOP, LIGHT, 100% brightness and STRONG shake. Menu changes last for the current cockpit session.
+
+- Choose MAP VIEW for a tilted 2.5D map with a rear-view Su-25A. ORIENTATION shows TRK LOCK. Return to TOP for the small arrow and your previous orientation.
+- For night flights choose THEME → DARK, then use BRIGHTNESS to dim the display. One more press at 6% returns to 100%.
+- Set MOUNT SHAKE (G LOAD) to OFF for a steady mount. Both phone models support shake.
+- Cockpit light reflects off the 3D glass. Scratches, dust and smudges share one outer surface and remain visible with SCREEN OFF. Tap the screen to wake it.
+
+For a persistent tilted dark map at 40%, use this example in Mods/tech/SU25A_PHONE/phone_user.lua under your DCS profile. Merge fields into a single return table. Existing model = false selects the drawn phone and shake = "normal" overrides STRONG.
+
+
+return { model = true, view = "2.5d", theme = "dark", brightness = 4, shake = "strong" }
+
 
 [中文]
 Flaming Cliffs Su-25A 的插件：瞄准具下方夹着一部 3D 模型手机（外壳、夹爪、支臂箍在瞄准具旁的照相枪镜筒上，有座舱光照，转头不穿帮），屏幕上是离线地形图导航 App（海陆、等高线、城镇、机场跑道、任务航线、本机箭头、到航点的距离和时间）。
