@@ -1,88 +1,83 @@
-# Su-25A Phone Nav 1.2.0
+# FC3 Phone Nav v1.3.0
 
-[下载正式版 · Releases](https://github.com/Silencer1253/SU25A-PHONE-NAV/releases) · [中文指南](pkg/安装使用说明.md) · [English guide](pkg/User_Guide.md) · [更新记录](CHANGELOG.md)
+**DCS World · Flaming Cliffs · Silencer1253**
 
-为 DCS World 的 **Flaming Cliffs Su-25A** 增加一部可点击的座舱手机。在 ASP-17 瞄准具下方查看离线地形、任务航线和临时导航点。无需额外绑定按键。
+## 中文
 
-**Download the release ZIP** from Releases, extract it and run `Install.cmd`. Press **Alt+C** in the Su-25A cockpit and click the guidance card. The free Su-25T is unsupported.
+v1.3.0 新增七个机型，模组随之由 Su-25A Phone Nav 改名为 FC3 Phone Nav。八个机型均已在 DCS 中试飞。
 
-## 1.2 新功能
+### 支持机型
 
-- **地图视角**　TOP 显示小箭头，可切换航迹朝上或正北朝上。2.5D 显示后上方视角的 Su-25A，锁定航迹朝上。
-- **导航信息**　左上角显示地速和高度，顶部显示航点与引导，底栏显示剩余时间、距离和 ETA。
-- **夜航**　LIGHT 和 DARK 主题独立于亮度设置。八档亮度最低可调至 6%。
-- **支架与玻璃**　三轴摇晃默认 STRONG，可调低或关闭。玻璃反射随光照变化，划痕、微尘和污渍共用最外层。
+- **原有**　Su-25A，支架、位置和键位不变。
+- **新增**　Su-25T、Su-27、J-11A、Su-33、MiG-29A、MiG-29G、MiG-29S。
 
-![1.2 地图预览，使用模拟地形](docs/map_1.2.png)
+MiG-29 指 Flaming Cliffs 版本，不支持独立模块 MiG-29 Fulcrum。
 
-## 安装与升级
+### v1.3.0 更新
 
-1. 关闭 DCS，备份个人配置。通过安装器安装过旧版或测试版时，先运行原包的 `Uninstall.cmd`。
-2. 在 Releases 下载 `SU25A_PHONE_v1.2.0_Release.zip`，完整解压后运行 `Install.cmd`。GitHub 自动生成的 Source code 压缩包需要先构建。
-3. 进座舱按 **Alt+C**，点击顶部引导卡打开菜单。默认 TOP 和 LIGHT。要保存启动偏好，请参阅[配置说明](pkg/安装使用说明.md)。
+- **新支架**　新增机型使用重新建模的黑色硅胶绑带支架，四个模型分别适配 Su-27 / J-11A、Su-33、Su-25T 和 MiG-29 座舱。菜单按钮移到引导卡下方，避开绑带。
+- **支架震动**　Su-25T 沿用 Su-25A 的高速抖振。六型战斗机只在加速跨过 Mach 1 时短震一次。过载和迎角引起的摇晃在所有机型上保留。
+- **默认值更柔和**　默认亮度由 100% 改为 50%，默认震动由 STRONG 改为 NORMAL。`phone_user.lua` 中已有的设置仍然优先。
+- **检查更新**　启动 DCS 时查询 GitHub 上的新版本，每天最多一次，只提示，不会自动下载。也可以双击 `Check_Update.cmd` 手动检查。
+- **按键**　新增机型的键位分类为 `FC3 Phone`。Su-25A 仍是 `Su-25A Phone`，原有绑定继续有效。
+- **Quaggles 1.1.1**　附带的键位注入脚本由 1.1.0 更新到 1.1.1，适配当前版本的 DCS。
+- **安装器**　遇到自定义键位表时会停下，不改动任何文件。MiG-29S SA 插件的原版键位表会自动合并。
 
-<details>
-<summary>展开查看早期版本的座舱和操作预览（离线渲染）</summary>
+### 已知限制
 
-![座舱里的手机（离线渲染）](docs/cockpit_default.png)
+- 2.5D 地图里的本机图标在所有机型上都是 Su-25A 外形。
+- Su-25T 上身体前探时，手机可能挡住左侧圆表的上缘。
+- 3D 手机不能与 RedK0d Clickable、Clickable Cockpits Continued 在同一机型上同时使用。
 
-![转头和凑近看（离线渲染）](docs/cockpit_head_moves.png)
+### 安装与升级
 
-![手机画面（离线渲染）](docs/phone_screens.png)
+**从旧版升级时，必须先用旧包卸载，再安装新包。**
 
-![菜单、进入航向和临时导航点（离线渲染）](docs/phone_course_goto.png)
+1. 关闭 DCS，备份个人配置 `phone_user.lua`（如有）。
+2. 如果旧版或测试版由安装器安装，先运行旧包中的 `Uninstall.cmd`。
+3. 下载发布附件 `SU25A_PHONE_v1.3.0_Release.zip`，完整解压后运行 `Install.cmd`。
+4. 进座舱按 **Alt+C**，点击手机顶部的引导卡打开菜单。
 
-![座舱里打开菜单（离线渲染）](docs/cockpit_menu.png)
+游戏目录里已有的 Quaggles 会保留。如果安装器提示版本不同，请按提示手动替换旧版。
 
-以上是离线渲染图（座舱用游戏自带的 Su-25A 座舱模型，手机用本插件的 3D 模型和颜色贴图，地图是合成的地形），不是游戏截图。
+如果提示 `Custom input table found`，请按包内 `README_FIRST.txt` 合并键位表后重试。
 
-</details>
+## English
 
-## 导航与操作
+v1.3.0 adds seven aircraft, and Su-25A Phone Nav is now called FC3 Phone Nav. All eight aircraft have been flown in DCS.
 
-- **进入航向（CRS）**：给任意航点设进入航向（在手机上输入，或在任务编辑器的航点名里写 `CRS270`）；地图上的航向线、偏航指示条和偏航距离 XTK，箭头引导切入航向线；可选磁方位。
-- **临时导航点**：地图光标选点、按 DDM / DMS / MGRS 输入坐标、记下当前位置，最多 9 个（U1—U9），直飞，随时回到原航线。
-- **鼠标点击**：不用绑键。DCS 里按 Alt+C 打开座舱点击模式，直接点手机屏幕：菜单、BACK / OK 按钮、航向和坐标的数字键盘、光标方向按钮、坐标格式、缩放、上一个 / 下一个航点，全部操作都能点。
-- **按键（可选）**：绑四个方向键加 OK（一个四向帽加一个按钮）就能全程用按键；另有可选的数字键（Keypad 0—9，像 UFC 一样输入坐标和航向）和快捷键。
+### Supported aircraft
 
-## 兼容性
+- **Already supported** — Su-25A, with the same mount, position and keys.
+- **New** — Su-25T, Su-27, J-11A, Su-33, MiG-29A, MiG-29G and MiG-29S.
 
-- 适用于 Flaming Cliffs 的 Su-25A，不适用于 Su-25T。
-- 只用座舱 Lua，不改游戏文件，不用 Export.lua，不需要 unsafe API。多人服务器请遵守服主的模组和完整性检查要求。可与 F-15C DL、MiG-29S SA 插件同时安装（共用 Quaggles）。
-- 一架 Su-25 只能用一个插件的座舱主面板，所以本插件的 3D 手机（连同它的点击）和 RedK0d Clickable、Clickable Cockpits Continued 这类给 Su-25 加点击的 mod 不能同时生效。
+MiG-29 means the Flaming Cliffs versions. The separate MiG-29 Fulcrum module is not supported.
 
-## 反馈
+### New in v1.3.0
 
-遇到问题请发给作者，附上 `Saved Games/DCS/Logs/dcs.log` 里所有 `SU25PHONE` 行，最好再加一张手机诊断页（菜单 → DIAG PAGE）的截图。
+- **New holder** — The added aircraft use a newly modelled black silicone strap holder. Four models fit the Su-27 / J-11A, Su-33, Su-25T and MiG-29 cockpits. The menu button moves below the guidance card, clear of the strap.
+- **Mount shake** — The Su-25T shares the Su-25A's high-speed buffet. On the six fighters the phone jolts once when accelerating through Mach 1. G load and angle of attack still move the mount on every aircraft.
+- **Gentler defaults** — Brightness now starts at 50% instead of 100%, and mount shake at NORMAL instead of STRONG. Settings already in `phone_user.lua` still take priority.
+- **Update check** — When DCS starts, the mod looks for a newer release on GitHub, at most once a day. It only tells you and never downloads anything. You can also run `Check_Update.cmd` yourself.
+- **Keys** — The added aircraft use the `FC3 Phone` category. The Su-25A keeps `Su-25A Phone`, so existing bindings still work.
+- **Quaggles 1.1.1** — The bundled input injector is updated from 1.1.0 to support the current version of DCS.
+- **Installer** — Stops without changing any files when it finds a custom input table. The original MiG-29S SA table is merged automatically.
 
-## 从源码构建
+### Known limitations
 
-```
-pip install markdown
-python3 build.py
-bash tests/run_all.sh      # 需要 lua5.1、luac5.1、python3（Pillow 用于预览图）
-bash tests/previews.sh     # 重新渲染 docs/ 里的预览图
-```
+- The 2.5D map draws a Su-25A as ownship on every aircraft.
+- In the Su-25T the phone may cover the top edge of a round gauge on the left when you lean forward.
+- The 3D phone cannot be used with RedK0d Clickable or Clickable Cockpits Continued on the same aircraft.
 
-座舱预览需要游戏文件（不在仓库里）：`python3 -I tools/edm_mesh.py <DCS>/Mods/aircraft/Su-25A/Cockpit/Shape/Cockpit_Su-25.EDM sim/su25_cockpit.npz`（`tests/fit_check.py` 也用它检查手机在座舱里的位置；预览不带座舱贴图）。`tools/make_textures.py` 生成画出来的手机（`model = false`）的两张贴图；`python3 -I tools/build_phone_model.py <Phone_Model 目录> src/SavedGames/Mods/tech/SU25A_PHONE <含 K-36 座椅材质的座舱 .edm> <ED 的任一 BC5 法线贴图 .dds> [--model-only]` 从作者的 OBJ 和贴图生成 3D 模型（含点击框）和 DDS 贴图（座舱模型只用来取 K-36 材质做模板；`--model-only` 不重做贴图；模型源文件不在仓库里，生成结果在 `Shapes/` 和 `Textures/Model/`）。
+### Installation and upgrades
 
-## 目录
+**When upgrading, uninstall with the old package before installing the new one.**
 
-| 路径 | 内容 |
-| --- | --- |
-| `src/SavedGames/Mods/tech/SU25A_PHONE/` | 插件本体：座舱设备（`Cockpit/Scripts/Systems/`）、手机画面（`Cockpit/Scripts/Indicator/`）、主面板（`Cockpit/Scripts/mainpanel_init.lua`）、3D 模型（`Shapes/`）和贴图（`Textures/`） |
-| `src/SavedGames/InputCommands/Su-25A/` | 键位表（34 条） |
-| `pkg/` | 安装和卸载脚本、说明（中文、英文）、自动检查清单 |
-| `third_party/quaggles/` | Quaggles Input Command Injector（MIT） |
-| `tests/` | 自动检查：在 DCS 之外运行插件（合成地形）、检查 3D 模型（`model_check.py`）和在座舱模型里渲染手机（`render3d.py`） |
-| `tools/` | 3D 模型转换（`build_phone_model.py`）、EDM 读写（`edm_io.py`）、只读的 EDM 座舱模型读取器（量手机位置、做座舱预览）、画出来的手机的贴图生成器 |
-| `docs/` | 预览图 |
+1. Close DCS and back up `phone_user.lua` if you have one.
+2. If you used the installer for a previous release or beta, run `Uninstall.cmd` from that package first.
+3. Download `SU25A_PHONE_v1.3.0_Release.zip` from the release assets, extract the entire archive and run `Install.cmd`.
+4. In the cockpit press **Alt+C** and click the guidance card at the top of the phone to open the menu.
 
-## 第三方与声明
+An existing Quaggles injector in the game folder is kept. If the installer reports a different version, replace an older copy by hand as it describes.
 
-- 手机模型和材质由本项目制作，表面划痕与微尘蒙版使用生成式工具辅助制作。
-- 基于 [F-15C DL](https://github.com/Silencer1253/F15C-DATALINK-HMD) 的 3D 叠加、对准和安装器设计。
-- [Quaggles Input Command Injector](https://github.com/Quaggles/dcs-input-command-injector) 1.1.0，MIT 许可证，未作修改。
-- 座舱 Lua 接口的用法参考了 [Community A-4E-C](https://github.com/Community-A-4E/community-a4e-c)（地形模块、任务航线、文字参数、模板裁剪）；带贴图的指示器元素（ceTexPoly、按完整路径加载 TGA）参照 ED 自带的 Combined Arms 瞄准镜脚本。
-- EDM 文件格式参考 [Blender_ioEDM](https://github.com/ndevenish/Blender_ioEDM) 的文档和源码（未包含其代码）；主面板的用法参照 [RedK0d CLICKABLE-FC3](https://github.com/RedK0d/CLICKABLE-FC3)（只作参考读取，未包含其文件）；模型材质的参数取自 ED 座舱模型里的弹射座椅材质。
-- DCS World 是 Eagle Dynamics SA 的商标。本项目与 Eagle Dynamics 无关，不包含其任何文件。
+If you see `Custom input table found`, merge the key table as described in `README_FIRST.txt` and try again.
