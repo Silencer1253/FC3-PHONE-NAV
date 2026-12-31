@@ -1,2 +1,3 @@
-Su-25A Phone Nav 1.2.0 | 2026-12-25
-Baseline beta.9. Offline verification covers Lua compilation, page and device harnesses for both models, lighting, sleep/wake, package integrity and archive readback. No fresh DCS flight or multiplayer endurance test for the release archive.
+FC3 Phone Nav 1.3.0 | 2026-12-31
+Offline checks: configuration of all eight aircraft, 16 input tables, Su-25A mount poses, reset signals and compass, coordinate conversion, update check logic, package hashes, and a trial install and uninstall.
+All eight aircraft have been flown in DCS. The 50% brightness and NORMAL shake defaults were set after those flights and checked offline. The update message was also added after those flights and has not been seen in DCS yet. Multiplayer servers may apply their own integrity checks.

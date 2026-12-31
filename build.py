@@ -4,7 +4,7 @@ usage: python3 build.py   (needs the "markdown" package: pip install markdown)""
 import hashlib, json, os, shutil, sys, zipfile
 import markdown
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 NAME = f"SU25A_PHONE_v{VERSION}_Release"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = f"{HERE}/src"
@@ -60,10 +60,10 @@ with open(f"{PKG}/THIRD_PARTY/说明.md", encoding="utf-8") as f:
     text_file("THIRD_PARTY/说明.md", f.read())
 
 # Installers.
-for name in ("Install.cmd", "Uninstall.cmd"):
+for name in ("Install.cmd", "Uninstall.cmd", "Check_Update.cmd"):
     with open(f"{PKG}/{name}", encoding="ascii") as f:
         text_file(name, f.read(), ascii_only=True)
-for name in ("Install.ps1", "Uninstall.ps1", "PackageTools.ps1"):
+for name in ("Install.ps1", "Uninstall.ps1", "Check_Update.ps1", "PackageTools.ps1"):
     with open(f"{PKG}/{name}", encoding="utf-8") as f:
         text_file(name, f.read(), bom=True)
 
@@ -71,7 +71,7 @@ for name in ("Install.ps1", "Uninstall.ps1", "PackageTools.ps1"):
 with open(f"{HERE}/CHANGELOG.md", encoding="utf-8") as f:
     text_file("CHANGELOG.md", f.read())
 for name in sorted(os.listdir(f"{HERE}/docs")):
-    if name.endswith(".png"):
+    if name.endswith((".png", ".jpg")):
         with open(f"{HERE}/docs/{name}", "rb") as f:
             put(f"Preview/{name}", f.read())
 with open(f"{PKG}/README_FIRST.txt", encoding="utf-8") as f:
@@ -98,8 +98,8 @@ def lists(text):
         out.append(line)
     return "\n".join(out)
 # Player guides: the same Markdown shipped as .md, .txt (BOM, for Notepad) and .html.
-for stem, lang, title, font in (("安装使用说明", "zh-CN", "Su-25A 手机导航 安装使用说明", '"Microsoft YaHei",sans-serif'),
-                                ("User_Guide", "en", "Su-25A Phone Nav User Guide", '"Segoe UI",Arial,sans-serif')):
+for stem, lang, title, font in (("安装使用说明", "zh-CN", "FC3 手机导航 安装使用说明", '"Microsoft YaHei",sans-serif'),
+                                ("User_Guide", "en", "FC3 Phone Nav User Guide", '"Segoe UI",Arial,sans-serif')):
     with open(f"{PKG}/{stem}.md", encoding="utf-8") as f:
         md = f.read().replace("](../docs/", "](Preview/")
     text_file(f"{stem}.md", md)
@@ -112,7 +112,7 @@ for stem, lang, title, font in (("安装使用说明", "zh-CN", "Su-25A 手机�
 
 # Manifest. Preview pictures are documentation only (never installed) and are
 # left out of the hashed list: copy and download tools may add metadata chunks
-# to PNG files, which must not make the installer's integrity check fail.
+# to image files, which must not make the installer's integrity check fail.
 entries, previews = [], []
 for root, _, files in os.walk(OUT):
     for name in files:
@@ -130,7 +130,7 @@ runtime = sum(1 for e in entries if e["path"].startswith(("SavedGames/Mods/", "S
 textures = sum(1 for e in entries if e["path"].endswith((".tga", ".dds")))
 models = sum(1 for e in entries if e["path"].endswith(".edm"))
 inputs = sum(1 for e in entries if e["path"].startswith("SavedGames/InputCommands/"))
-manifest = {"name": "Su-25A Phone Nav", "version": VERSION, "date": "2026-12-25", "runtime_lua_files": runtime,
+manifest = {"name": "FC3 Phone Nav", "version": VERSION, "date": "2026-12-31", "runtime_lua_files": runtime,
             "texture_files": textures, "model_files": models, "input_files": inputs, "files": entries, "previews": previews,
             "installer_revision": 1}
 put("package-manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))

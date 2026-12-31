@@ -17,9 +17,10 @@ local function read_table(path)
     return ok and t or nil
 end
 return function(scripts,calibration_path,fixed)
-    local geo=dofile(scripts.."Indicator/phone_geometry.lua")
+    local cfg=dofile(scripts.."config.lua")
+    local geo=cfg.pose or dofile(scripts.."Indicator/phone_geometry.lua")
     if fixed then return geo,geo.scale end
-    local user=read_table(scripts.."../../geometry_user.lua")
+    local user=read_table(scripts.."../../"..cfg.override)
     if type(user)=="table" then
         for k,v in pairs(user) do if geo[k]~=nil and type(v)=="number" and v==v then geo[k]=v end end
     end

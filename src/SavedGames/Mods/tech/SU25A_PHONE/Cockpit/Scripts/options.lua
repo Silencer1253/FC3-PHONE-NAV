@@ -15,10 +15,11 @@
 --     night_body = true,         -- false: no darkening of the case and holder at dusk / night
 --     coord_format = "DDM",      -- first format of the coordinate editor: "DDM", "DMS" or "MGRS"
 --     bearings = "true",         -- "magnetic": tracks, bearings and courses magnetic (variation from the base data)
---     brightness = 1,            -- start brightness level 1-8 (1 = full, 8 = darkest)
+--     brightness = 3,            -- start brightness level 1-8 (1 = full, 3 = 50%, 8 = darkest)
 --     view = "top",              -- "top" or "2.5d" (track up)
 --     theme = "light",           -- "light" or "dark"
---     shake = "strong",          -- holder shake under G load: "off", "low", "normal", "strong"
+--     shake = "normal",          -- in-flight load and buffet: "off", "low", "normal", "strong"
+--     check_updates = true,      -- false: no update check when DCS starts (read by Scripts/Hooks/FC3PhoneUpdate.lua)
 --   }
 local function read_table(path)
     if loadfile then
@@ -33,7 +34,7 @@ local function read_table(path)
 end
 return function(scripts)
     local o={view="top",theme="light",model=true,after_posteffects=false,clip=true,units="metric",zoom=nil,north_up=false,contours=true,budget_ms=2.5,
-        textures=true,night_body=true,coord_format="DDM",bearings="true",brightness=1,shake="strong"}
+        textures=true,night_body=true,coord_format="DDM",bearings="true",brightness=3,shake="normal"}
     local u=read_table(scripts.."../../phone_user.lua")
     if u then
         if type(u.model)=="boolean" then o.model=u.model end

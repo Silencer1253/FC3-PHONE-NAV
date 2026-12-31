@@ -1,7 +1,7 @@
 -- Shared by the cockpit device and the phone page. Lengths in millimetres on
 -- the phone (multiplied by the phone scale when built); the screen centre is
 -- 0,0 with x to the right and y up. Map frame: x = east, y = north.
-local C={version="1.2.0"}
+local C={version="1.3.0"}
 
 -- Phone and screen (portrait, a 6.7-inch phone in a black case).
 C.screen={w=68,h=150,r=6.5}
@@ -15,8 +15,8 @@ C.card={y0=50.5,y1=67.5}
 C.menu_btn={x=27.3,y=59.0,r=4.3}
 C.speed={x=-24.5,y=42.0,r=6.9}
 C.alt={x=-21.9,y=30.6,w=22,h=6.4}
--- Tilted view: rear elevation, nose up, about 9.6 mm across
--- inside a compass ring (N E S W turn with the map, letters upright).
+-- Tilted view: rear elevation, nose up, about 9.6 mm across.
+-- Both views use the same compass ring (letters stay upright).
 C.ownship={scale=0.665,ring=9.4}
 C.tilt=math.rad(50)
 C.foreshorten=math.cos(C.tilt)
@@ -73,17 +73,23 @@ C.coord_slot=4.3       -- coordinate editor: width of a character slot (mm)
 C.menu={rows=19,row=5.6,title=5.6,main_top=67.5,point_top=1.0}
 -- Screen brightness: alpha of the black layer over the screen per level
 -- (level 1 = full brightness), and the name the menu shows.
-C.brightness={0,64,115,153,184,209,227,240}
-C.brightness_names={"100%","75%","55%","40%","28%","18%","11%","6%"}
+C.brightness={0,64,128,153,184,209,227,240}
+C.brightness_names={"100%","75%","50%","40%","28%","18%","11%","6%"}
 -- Holder shake under G load (Systems/shake.lua): the phone swings on its arm
 -- about the clamp ring on the tube (C.phone.tube), a spring-damper per axis.
 -- Angles in degrees; sag per g of load factor above 1 (pitch) and per g of
 -- lateral load (roll, yaw); buffet kicks above buffet_from g and above
--- aoa_from degrees angle of attack. levels: gain of OFF / LOW / NORMAL / STRONG.
+-- aoa_from degrees angle of attack. Speed buffet is an approximation:
+-- ramp by IAS (km/h) or Mach, whichever is further into its range.
+-- min_speed (m/s) rejects unreliable load and AoA readings at rest.
 C.shake={hz=2.6,damping=0.14,sag_pitch=-0.32,sag_roll=0.9,sag_yaw=0.6,jerk=1.0,
     buffet_from=1.5,buffet_g=0.10,buffet_aoa=0.05,aoa_from=12,buffet_max=0.8,
+    min_speed=15,ias_from=780,ias_full=900,mach_from=0.72,mach_full=0.82,buffet_speed=0.55,
     max_pitch=4.0,max_roll=2.5,max_yaw=2.0,
     levels={0,0.6,1.0,1.6},names={"OFF","LOW","NORMAL","STRONG"}}
+-- 3D panel contract with tools/mount_edm.py. A 5 degree input gives
+-- 4 mm of in-plane movement or 5 degrees of roll about the clamp.
+C.mount={span=math.rad(5),travel=0.004,range=0.4,first_arg=1100}
 function C.menu.row_y(i) return -C.menu.title-(i-0.5)*C.menu.row end
 
 -- Clicks on the screen (3D model only): a grid of click boxes, phone mm
@@ -107,7 +113,8 @@ function C.click.centre(n)
     local K=C.click
     local col=(n-1)%K.cols+1
     local row=math.floor((n-1)/K.cols)+1
-    return (K.x[col]+K.x[col+1])/2,K.top-(row-0.5)*K.cell,col,row
+    local xs=K.edges and K.edges(row) or K.x
+    return (xs[col]+xs[col+1])/2,K.top-(row-0.5)*K.cell,col,row
 end
 
 -- Colours (RGBA).
@@ -218,4 +225,46 @@ C.glass_fx={
 -- Parameter names shared by the page and the device.
 --  pool piece: PH_<id><class>_<i>_<field>  (class omitted for chord pools)
 function C.pname(id,cls,i,field) return "PH_"..id..(cls or "").."_"..i.."_"..field end
+-- Independent records even when two aircraft share the D1 left-hand pose.
+C.aircraft=get_aircraft_type and get_aircraft_type() or "Su-25"
+C.shape="SU25A_PHONE_MODEL"
+C.calibration="SU25A_PHONE_calibration.lua"
+C.override="geometry_user.lua"
+local function left_mount()
+    return {x=-0.122,y=-0.072,z=0.600,roll=0,yaw=-18,pitch=8,scale=1}
+end
+local poses={["Su-27"]=left_mount(),["J-11A"]=left_mount(),["Su-33"]=left_mount()}
+poses["Su-33"].x=-0.156 -- clear the HUD side lamps
+poses["Su-25T"]=left_mount()
+poses["Su-25T"].x=-0.119
+poses["Su-25T"].y=-0.106
+poses["Su-25T"].z=0.530
+local fulcrum={["MiG-29A"]=true,["MiG-29G"]=true,["MiG-29S"]=true}
+if fulcrum[C.aircraft] then
+    poses[C.aircraft]=left_mount()
+    poses[C.aircraft].z=0.480
+end
+C.pose=poses[C.aircraft]
+if C.pose then
+    -- Su-25A IAS/Mach thresholds fall inside normal fighter cruise.
+    if C.aircraft~="Su-25T" then
+        C.shake.buffet_speed=0
+        C.shake.sonic_kick=0.65 -- degrees before gain
+    end
+    C.shape=fulcrum[C.aircraft] and "FC3_PHONE_MIG29" or C.aircraft=="Su-25T" and "FC3_PHONE_SU25T" or C.aircraft=="Su-33" and "FC3_PHONE_SU33" or "FC3_PHONE_LEFT"
+    C.calibration="FC3_PHONE_"..C.aircraft.."_calibration.lua"
+    C.override="geometry_"..C.aircraft.."_user.lua"
+    C.phone.tube={x=0,y=0,z=36.1,r=13,dir={1,0,0}}
+    C.menu_btn.y=42.3
+    C.glass_fx.eye=fulcrum[C.aircraft] and {0,-0.00825238,0.04931428} or {0,-0.01319838,0.16324128}
+    -- The circle reaches x=23. At the front of the box the D1 left
+    -- eye projects its edge near x=22.08. Add margin in these rows only.
+    local K=C.click
+    local wide={K.x[1],K.x[2],K.x[3],21.8,K.x[5]}
+    function K.edges(row)
+        local cy=K.top-(row-0.5)*K.cell
+        if math.abs(cy-C.menu_btn.y)<=C.menu_btn.r+K.cell/2 then return wide end
+        return K.x
+    end
+end
 return C

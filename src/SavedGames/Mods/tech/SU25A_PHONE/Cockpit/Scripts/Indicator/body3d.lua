@@ -45,6 +45,8 @@ for _,s in ipairs(G.rim) do
     add("RIM",s[1],{outer=rr(C.w-2*s[2],C.h-2*s[2],C.r-s[2]),inner=opening},s[3])
 end
 
+-- Drawn fallback has a case only on Flankers.
+if not cfg.pose then
 -- Holder: spine behind the phone joining the two jaws.
 local J,SP=G.jaw,G.spine
 local reach=C.h/2+J.h-1.5
@@ -149,6 +151,7 @@ end
 rod("BOSS",plus(attach,mul(u,-2.0)),plus(attach,mul(u,3.5)),5.2,0.9,0.74,true,false)
 rod("ARM",ballc,plus(attach,mul(u,1.0)),G.arm.r,G.arm.step,0.64,true,true)
 
+end
 table.sort(slices,function(a,b) if a.z~=b.z then return a.z>b.z end return a.n<b.n end)
 
 local base=K.CASE

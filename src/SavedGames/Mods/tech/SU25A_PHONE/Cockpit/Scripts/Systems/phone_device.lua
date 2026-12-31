@@ -14,7 +14,7 @@ local root=lfs.writedir().."Mods/tech/SU25A_PHONE/"
 local scripts=root.."Cockpit/Scripts/"
 local cfg=dofile(scripts.."config.lua")
 local opt=dofile(scripts.."options.lua")(scripts)
-local calibration_path=lfs.writedir().."Config/SU25A_PHONE_calibration.lua"
+local calibration_path=lfs.writedir().."Config/"..cfg.calibration
 -- The 3D model has a fixed base pose before holder shake.
 -- no saved offsets or size, and the CAL page is not offered.
 local geo,base_scale=dofile(scripts.."geometry.lua")(scripts,calibration_path,opt.model)
@@ -41,7 +41,7 @@ end
 local function P(name)
     local h=get_param_handle(name)
     local last
-    return {set=function(_,v) v=safe_text(name,v);if v~=last then last=v;writes=writes+1;h:set(v) end end,
+    return {set=function(_,v,force) v=safe_text(name,v);if force or v~=last then last=v;writes=writes+1;h:set(v) end end,
         get=function() return h:get() end}
 end
 local W=dofile(scripts.."Systems/world.lua")(cfg,log_info)
@@ -53,7 +53,7 @@ local coords=dofile(scripts.."Systems/coords.lua")()
 local cal=dofile(scripts.."Systems/calibration.lua")(P,calibration_path,
     {base=base_scale,built=geo.scale,w=cfg.phone.case.w,h=cfg.phone.case.h},log_info,opt.model)
 -- Shared by the indicator and the animated main panel.
-local shake=dofile(scripts.."Systems/shake.lua")(cfg,P)
+local shake=dofile(scripts.."Systems/shake.lua")(cfg,P,opt.model)
 -- Light on the glass from the sun (sky reflection, scratches, sun reflection).
 local glassfx=(not opt.model or opt.textures) and dofile(scripts.."Systems/glass.lua")(cfg,P,geo,mmk,opt.model)
 local sun_now,sun_lat=nil,math.rad(43)
@@ -523,7 +523,10 @@ main_rows=function()
     add("THEME",function() view.dark=not view.dark end,view.dark and "DARK" or "LIGHT")
     add("CONTOUR LINES",function() set_contours(not tiles.contours) end,tiles.contours and "ON" or "OFF")
     add("BRIGHTNESS (OK: DARKER)",function() bright_step() end,cfg.brightness_names[dim+1])
-    add("MOUNT SHAKE (G LOAD)",function() shake.level=(shake.level+1)%#cfg.shake.levels end,cfg.shake.names[shake.level+1])
+    add("MOUNT SHAKE",function()
+        shake.cycle()
+        log_info("mount shake "..cfg.shake.names[shake.level+1]..(opt.model and " (EDM planar)" or " (drawn)"))
+    end,cfg.shake.names[shake.level+1])
     add("DIAG PAGE",function() menu_close();page=0;update_handler() end)
     if not opt.model then
     add("PHONE POSITION (CAL)",function() menu_close();cal.set_active(true);update_handler() end)
@@ -679,7 +682,9 @@ local function tap(n)
         return
     end
     if mode==3 then return end                              -- the characters: the keys or the keypad
-    if y>=cfg.card.y0 then press_ok() end                   -- the guidance card and its menu button: the menu
+    -- Keep the card shortcut. Only the map owns the relocated button.
+    local mb=cfg.menu_btn
+    if y>=cfg.card.y0 or (CK.edges and x>=mb.x-mb.r and math.abs(y-mb.y)<=mb.r+CK.cell/2) then press_ok() end
 end
 
 -- OK: short press on release, hold 0.6 s = back (fired while still held).
@@ -694,12 +699,13 @@ local function ok_tick()
     end
 end
 
+-- Read-only test instrumentation. No mission coordinates or typed digits.
 make_default_activity(cfg.update_dt)
 function post_initialize()
     counter=0;loaded=false;perf.next=nil;reported={}
     visible,screen_on,page=true,true,1
     view.reset()
-    dim=math.max(0,math.min(BRIGHT-1,(opt.brightness or 1)-1))
+    dim=math.max(0,math.min(BRIGHT-1,(opt.brightness or 3)-1))
     shake.reset(opt.shake)
     mode,cursor.on,editor,coord_fmt,toast_until=0,false,nil,opt.coord_format,0
     menu.on,menu.confirm,crs_prev,fmt_sel,crs_buf,kp_until=false,nil,nil,false,"",0
@@ -724,8 +730,8 @@ function post_initialize()
     for _,command in pairs(CMD) do dev:listen_command(command) end
     for n=1,CLICKS do dev:listen_command(CK.command+n) end
     p.mount_off:set(cal.at_base() and 0 or 1)
-    log_info(string.format("device initialized v%s; Su-25 only; device=115 commands=32460-32499 and clicks %d-%d; scale %.2f (base %.2f); clip %s; units %s; coordinates %s; bearings %s; textures %s; night body %s; %s",
-        cfg.version,CK.command+1,CK.command+CLICKS,geo.scale,base_scale,tostring(opt.clip),opt.units,opt.coord_format,opt.bearings,tostring(opt.textures),tostring(opt.night_body),
+    log_info(string.format("device initialized v%s; aircraft=%s; device=115 commands=32460-32499 and clicks %d-%d; scale %.2f (base %.2f); clip %s; units %s; coordinates %s; bearings %s; textures %s; night body %s; %s",
+        cfg.version,cfg.aircraft,CK.command+1,CK.command+CLICKS,geo.scale,base_scale,tostring(opt.clip),opt.units,opt.coord_format,opt.bearings,tostring(opt.textures),tostring(opt.night_body),
         opt.model and "3D model on (position fixed, CAL off)" or ("holder arm "..(cal.at_base() and "shown" or "hidden (CAL offsets)"))))
 end
 
@@ -820,6 +826,10 @@ local function update_var()
         magvar.ref_h,magvar.ref_v=own.hdg,v
     end
 end
+local function weight_on_wheel(method)
+    local v=call(method)
+    return v==true or (num(v) and v>0)
+end
 local function read_own()
     local x,y,z=call("getSelfCoordinates")
     if not (num(x) and num(y) and num(z)) then own.ok=false;return false end
@@ -827,6 +837,9 @@ local function read_own()
     if not (num(vx) and num(vz)) then vx,vz=0,0 end
     own.x,own.alt,own.z=x,y,z
     own.gs=math.sqrt(vx*vx+vz*vz)
+    -- Use motion over the ground, including dives. Wind alone cannot
+    -- enable shake on a parked aircraft during sensor initialization.
+    own.stationary=own.gs<cfg.shake.min_speed and (not num(vy) or math.abs(vy)<cfg.shake.min_speed)
     local h=call("getHeading")
     if num(h) then own.hdg=(-h)%(2*math.pi) end   -- getHeading turns the other way (A-4E-C nav.lua)
     own.trk=own.gs>15 and math.atan2(vz,vx)%(2*math.pi) or own.hdg
@@ -836,6 +849,11 @@ local function read_own()
     own.ny=own.g_ok and math.max(-6,math.min(14,ny)) or 1
     own.nz=num(nz) and math.max(-4,math.min(4,nz)) or 0
     own.aoa=num(aoa) and math.max(-30,math.min(60,math.deg(aoa))) or 0
+    local ias,mach=call("getIndicatedAirSpeed"),call("getMachNumber")
+    own.ias=num(ias) and ias>=0 and ias or nil
+    own.mach=num(mach) and mach>=0 and mach or nil
+    own.wow=weight_on_wheel("getWOW_LeftMainLandingGear") or weight_on_wheel("getWOW_RightMainLandingGear")
+        or weight_on_wheel("getWOW_NoseLandingGear")
     if glassfx then
         -- attitude for the light on the glass (radians; level if not given)
         local pt,rl=call("getPitch"),call("getRoll")
@@ -907,7 +925,7 @@ local function update_map()
     -- ownship on the screen (at the anchor unless the map follows the cursor)
     local ox,oy=screen(X,Y)
     p.own_x:set(ox*mmk);p.own_y:set((oy-view.ay)*mmk/view.scale)
-    local own_off=cursor.on and not opt.clip and not in_view(ox,oy,view.tilt and 11 or 6)
+    local own_off=cursor.on and not opt.clip and not in_view(ox,oy,cfg.ownship.ring+1.8)
     p.own_off:set(own_off and 1 or 0)
     -- no stencil: the dashed track line (31 mm) must stay inside the viewport
     local track_off=false
@@ -1087,8 +1105,8 @@ function update()
     end
     keys.tick(cfg.update_dt)
     if ok_tick() then refresh() end
-    local ok_shake,err_shake=pcall(shake.update,cfg.update_dt,own.ny or 1,own.nz or 0,own.aoa or 0,
-        visible and own.ok and not cal.is_active())
+    local ok_shake,err_shake=pcall(shake.update,cfg.update_dt,own,
+        ok and visible and own.ok and not cal.is_active())
     if not ok_shake and not reported.shake then reported.shake=true;log_info("shake error: "..tostring(err_shake)) end
     if glassfx then
         local ok_glass,err_glass=pcall(glassfx.update,sun_now or 43200,sun_lat,own.hdg or 0,own.pitch or 0,own.roll or 0,

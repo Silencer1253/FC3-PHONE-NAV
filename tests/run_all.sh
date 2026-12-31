@@ -36,6 +36,8 @@ PY
 step luac compile
 step manifest manifest
 step inputs lua5.1 sim_inputs.lua $B
+step aircraft lua5.1 aircraft.lua $B/SavedGames/Mods/tech/SU25A_PHONE
+step update lua5.1 update_check.lua $B/SavedGames /sim
 step page lua5.1 sim_indicator.lua $ROOT/sim/elements.json
 step model python3 -I model_check.py $B/SavedGames/Mods/tech/SU25A_PHONE
 # fit in the game's cockpit: only with the mesh made from the game files (see previews.sh)

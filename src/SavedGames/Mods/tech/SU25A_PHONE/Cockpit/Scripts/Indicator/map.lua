@@ -179,7 +179,8 @@ L.mover("PH_OWN",ground,"PH_OWN_X","PH_OWN_Y",{{"PH_OWN_OFF",-.5,.5}})
 local OS=cfg.ownship
 local R=OS.ring
 do
-    local compass=L.node("PH_COMPASS","PH_OWN",nil,L.gate({{"PH_TILT",.5,1.5}}))
+    -- Both views share the ground plane, so TOP gets a circle and 2.5D an ellipse.
+    local compass=L.node("PH_COMPASS","PH_OWN")
     L.poly("PH_RING_F",compass,L.circle_pts(0,0,R,36),K.RING_FILL,nil,nil,"map")
     local ring=L.turn("PH_RING_T",compass,"PH_MAP_ROT",1)
     -- four arcs between the letters
@@ -206,18 +207,15 @@ do
     end
 end
 local own=L.turn("PH_OWN_T","PH_OWN","PH_ARROW_ROT",1)
-local function track(id,y,lo,hi)
+do
+    local y=R+1.8
     local dashes={}
     -- without the stencil the line must stay inside the viewport in any direction
     local track_len=L.clip and 210 or 31
     while y<track_len do dashes[#dashes+1]={0,y,0,math.min(y+2.6,track_len)};y=y+4.4 end
-    do
-        local pg,cg=L.gate({{"PH_TRACK_OFF",-.5,.5},{"PH_TILT",lo,hi}})
-        L.line(id,own,dashes,0.35,K.TRACK,pg,cg,"map",0)
-    end
+    local pg,cg=L.gate({{"PH_TRACK_OFF",-.5,.5}})
+    L.line("PH_TRACK",own,dashes,0.35,K.TRACK,pg,cg,"map",0)
 end
-track("PH_TRACK",5,-.5,.5)
-track("PH_TRACK_TILT",R+1.8,.5,1.5)
 -- TOP uses the original small, track-relative arrow.
 local top=L.node("PH_TOP_ARROW",own,nil,L.gate({{"PH_TILT",-.5,.5}}))
 local function arrow(name,s,color)

@@ -1,20 +1,24 @@
--- Main panel of the plugin: only the 3D phone model (no switches, no click
--- boxes). Positions in the model are cockpit-model axes, like the Su-25A
--- cockpit itself; it sits at the base pose of Indicator/phone_geometry.lua.
-shape_name="SU25A_PHONE_MODEL"
+-- Each phone EDM contains its own neutral pose and 168 click connectors.
+local cfg=dofile(LockOn_Options.script_path.."config.lua")
+shape_name=cfg.shape
+if cfg.pose and log and log.write then
+    log.write("SU25PHONE",log.INFO,"FC3 panel init aircraft="..cfg.aircraft.." shape="..shape_name)
+end
 local controllers=LoRegisterPanelControls()
 
--- EDM keys at -1, 0 and 1 represent -5, 0 and 5 degrees.
--- Keep the same radians as the indicator, without additional smoothing.
-local span=math.rad(5)
-local function shake_axis(name,arg)
+-- Positive, linear gauges. Keep the zero pose inside the range and the
+-- argument numbers outside the stock Su-25 cockpit's 0..1040 block.
+local mount=cfg.mount
+args_initial_state={}
+phone_gauges={}
+for i,axis in ipairs({"PITCH","ROLL","YAW"}) do
+    local arg=mount.first_arg+i-1
+    args_initial_state[arg]=0.5
     local gauge=CreateGauge("parameter")
-    gauge.parameter_name=name
+    gauge.parameter_name="PH_MNT_"..axis
     gauge.arg_number=arg
-    gauge.input={-span,0,span}
-    gauge.output={-1,0,1}
+    gauge.input={0,1}
+    gauge.output={0,1}
+    phone_gauges[arg]=gauge
 end
-shake_axis("PH_SHK_PITCH",0)
-shake_axis("PH_SHK_ROLL",1)
-shake_axis("PH_SHK_YAW",2)
 need_to_be_closed=true

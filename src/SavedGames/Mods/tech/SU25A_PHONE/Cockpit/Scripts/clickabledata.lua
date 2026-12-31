@@ -1,5 +1,5 @@
 -- Clickable phone screen (3D model only: the boxes are the connectors
--- SU25PHONE-CLICK-n of the main panel model Shapes/SU25A_PHONE_MODEL.edm).
+-- SU25PHONE-CLICK-n of the aircraft-specific phone panel).
 -- A grid of cfg.click boxes covers the screen; the device turns a click into
 -- the key of what is shown under it: the menu button, zoom + / -, a menu row,
 -- a keypad key, or OK on an open course / cursor / coordinate box.

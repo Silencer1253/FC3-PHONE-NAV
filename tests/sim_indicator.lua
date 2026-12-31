@@ -1,13 +1,13 @@
 -- Builds the phone page with stubbed element API and validates the tree.
--- usage: lua5.1 sim_indicator.lua <out_elements.json>
+-- usage: lua5.1 sim_indicator.lua <out_elements.json>   (PH_AIRCRAFT=Su-27 etc., default Su-25)
 local S=dofile((os.getenv('PH_ROOT') or '..')..'/tests/stub_common.lua')
 local scripts=S.WRITEDIR..'Mods/tech/SU25A_PHONE/Cockpit/Scripts/'
 LockOn_Options={script_path=scripts,common_script_path=S.ROOT..'/tests/stubs/common/'}
-function get_aircraft_type() return 'Su-25T' end
+function get_aircraft_type() return 'F-15C' end
 creators,indicators,MainPanel=nil,nil,nil
 dofile(scripts..'device_init.lua')
 assert(creators==nil and indicators==nil and MainPanel==nil,'device_init must ignore other aircraft')
-function get_aircraft_type() return 'Su-25' end
+function get_aircraft_type() return os.getenv('PH_AIRCRAFT') or 'Su-25' end
 dofile(scripts..'device_init.lua')
 assert(creators[115][1]=='avLuaDevice' and indicators[1][1]=='ccIndicator' and indicators[1][3]==115)
 -- 3D model: a main panel whose shape is the phone model, only with model on (the default)
@@ -16,7 +16,8 @@ do
     local shape='none'
     if model then
         assert(type(MainPanel)=='table' and MainPanel[1]=='ccMainPanel' and MainPanel[2]==scripts..'mainpanel_init.lua','main panel for the 3D model')
-        local env=setmetatable({LoRegisterPanelControls=function() return {} end},{__index=_G})
+        local env=setmetatable({LoRegisterPanelControls=function() return {} end,
+            CreateGauge=function(kind) assert(kind=="parameter");return {} end},{__index=_G})
         setfenv(assert(loadfile(MainPanel[2])),env)()
         assert(env.need_to_be_closed==true,'main panel: need_to_be_closed')
         local f=io.open(S.WRITEDIR..'Mods/tech/SU25A_PHONE/Shapes/'..env.shape_name..'.edm','rb')
@@ -50,7 +51,7 @@ local dt=os.clock()-t0
 local names,errors={},{}
 local allowed_props={kind=1,name=1,parent_element=1,collimated=1,init_pos=1,init_rot=1,element_params=1,controllers=1,
     primitivetype=1,vertices=1,indices=1,material=1,additive_alpha=1,h_clip_relation=1,level=1,alignment=1,stringdefs=1,formats=1,value=1,
-    tex_coords=1,use_mipfilter=1}
+    tex_coords=1,use_mipfilter=1,z_enabled=1}
 local function file_exists(path) local f=io.open(path,'rb');if f then f:close();return true end return false end
 local textures={}
 local allowed_ctrl={parameter_in_range=4,move_left_right_using_parameter=3,move_up_down_using_parameter=3,

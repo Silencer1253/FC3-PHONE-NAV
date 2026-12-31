@@ -9,6 +9,7 @@
 local S=dofile((os.getenv('PH_ROOT') or '..')..'/tests/stub_common.lua')
 local world=assert(loadfile(S.ROOT..'/tests/world_stub.lua'))(S)
 PARAMS={}
+function get_aircraft_type() return os.getenv('PH_AIRCRAFT') or 'Su-25' end
 local listened={}
 -- PH_TEXT_CHECK=<file of "param s|n" lines from text_formats.py>: check every
 -- write as DCS keeps it - a text that tonumber() takes becomes a number, and a

@@ -1,2 +1,2 @@
-Su-25A Phone Nav 1.2.0
-2026-12-25  |  Silencer1253  |  Flaming Cliffs Su-25A
+FC3 Phone Nav 1.3.0
+2026-12-31  |  Silencer1253  |  Su-25A, Su-25T, Su-27, J-11A, Su-33, FC MiG-29A/G/S

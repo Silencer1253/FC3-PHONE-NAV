@@ -3,16 +3,20 @@ local log = require('log')
 local Serializer = require('Serializer')
 local quagglesLogName = 'Quaggles.InputCommandInjector'
 -- Release packaging replaces this placeholder in the staged copy; source checkouts remain unversioned.
-local quagglesVersion = '1.1.0'
+local quagglesVersion = '1.1.1'
 local updateUrl = 'https://api.github.com/repos/Quaggles/dcs-input-command-injector/releases/latest'
 local updateInterval = 7 * 24 * 60 * 60
 local testedDataLuaHashes = {
 	['efb180c5feca96373c3f03bc4661be9a'] = true, -- DCS 2.9.28.26385
 	['ad0b39d45d44eb7a59eb48d0ca53621d'] = true, -- DCS 2.9.29.27278
+	['133465b2bb7b3ec83a2ef8ebeb46480c'] = true, -- DCS 2.9.32.30490
 }
 local openErrorDialogs = {}
 local suppressedErrorDialogs = {}
 local suppressAllErrorDialogs = false
+local suppressDialogs = DCS.getConfigValue('servermode') == 1 or
+	DCS.getConfigValue('norender') == 1 or
+	DCS.getConfigValue('do_not_emit_modal_warnings') == true
 
 local settingsDirectory = lfs.writedir()..'InputCommands'
 local settingsPath = settingsDirectory..'\\settings.lua'
@@ -73,6 +77,9 @@ end
 local function reportError(message, showRepoLink)
 	message = tostring(message)
 	log.write(quagglesLogName, log.ERROR, message)
+	if suppressDialogs then
+		return
+	end
 
 	local lines = {}
 	local truncated = false
@@ -131,6 +138,9 @@ end
 
 -- Display update availability separately from injector errors so network failures remain silent to users.
 local function reportUpdate(latestVersion, releaseUrl)
+	if suppressDialogs then
+		return
+	end
 	local loaded, MsgWindow = pcall(require, 'MsgWindow')
 	if not loaded then
 		log.write(quagglesLogName, log.WARNING, 'Unable to display update message: '..tostring(MsgWindow))
@@ -308,6 +318,9 @@ local function checkDataLuaCompatibility(settings, state)
 	end
 
 	log.write(quagglesLogName, log.WARNING, message)
+	if suppressDialogs then
+		return
+	end
 	local ok = 'OK'
 	local handler = require('MsgWindow').warning(message, 'Input Command Injector Mod Compatibility', ok)
 	function handler:onChange(buttonText)
@@ -403,10 +416,24 @@ end
 local function QuagglesInputCommandInjector(deviceGenericName, filename, folder, env, result, verboseLogging)
 	-- Returns true if string starts with supplied string
 	local function StartsWith(String,Start)
-		return string.sub(String,1,string.len(Start))==Start
+		return string.sub(String,1,string.len(Start)):lower()==Start:lower()
 	end
 
 	if verboseLogging then log.write(quagglesLogName, log.INFO, 'Detected loading of type: "'..deviceGenericName..'", filename: "'..filename..'"') end
+	-- Allow paths relative to either the DCS game root or the Saved Games root
+	local function NormalizePath(path)
+		path = path:gsub('\\', '/')
+		for _, root in ipairs({lfs.writedir(), lfs.currentdir()}) do
+			root = root:gsub('\\', '/'):gsub('/$', '')..'/'
+			if StartsWith(path, root) then
+				return './'..path:sub(#root + 1)
+			end
+		end
+		return path
+	end
+	filename = NormalizePath(filename)
+	folder = NormalizePath(folder)
+
 	-- Only operate on files that are in this folder
 	local targetPrefixForAircrafts = "./Mods/aircraft/"
 	local targetPrefixForDotConfig = "./Config/Input/"
@@ -421,7 +448,7 @@ local function QuagglesInputCommandInjector(deviceGenericName, filename, folder,
 	end
 	if targetPrefix then
 		-- Transform path to user folder
-		local newFileName = filename:gsub(targetPrefix, lfs.writedir():gsub('\\','/').."InputCommands/")
+		local newFileName = lfs.writedir():gsub('\\','/').."InputCommands/"..filename:sub(#targetPrefix + 1)
 		if verboseLogging then log.write(quagglesLogName, log.INFO, '--Translated path: "'..newFileName..'"') end
 
 		-- If the user has put a file there continue

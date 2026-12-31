@@ -64,6 +64,13 @@ function M.update(now,lat,hdg,pitch,roll,cal_pitch,on)
     -- phone axes in the cockpit: x right, y up the screen, n out of the glass
     local a=math.rad(geo.pitch+(cal_pitch or 0))
     local px,py,pn={1,0,0},{0,math.cos(a),math.sin(a)},{0,math.sin(a),-math.cos(a)}
+    if cfg.pose and geo.yaw and geo.yaw~=0 then
+        local angle=math.rad(geo.yaw)
+        local co,si=math.cos(angle),math.sin(angle)
+        for _,axis in ipairs({px,py,pn}) do
+            axis[1],axis[3]=axis[1]*co+axis[3]*si,axis[3]*co-axis[1]*si
+        end
+    end
     local S={dot(c,px),dot(c,py),dot(c,pn)}
     -- default eye from the glass centre (m), in the phone frame
     local d={FX.eye[1]-geo.x,FX.eye[2]-geo.y,FX.eye[3]-geo.z}

@@ -10,9 +10,15 @@ end
 local device=io.open(root..'/SavedGames/Mods/tech/SU25A_PHONE/Cockpit/Scripts/Systems/phone_device.lua'):read('*a')
 local wanted={}
 for name,id in device:gmatch('([%u_][%w_]*)=(324%d%d)') do wanted[tonumber(id)]=name end
-local tables={'/SavedGames/InputCommands/Su-25A/Input/su-25/keyboard/default.lua','/SavedGames/InputCommands/Su-25A/Input/su-25/joystick/default.lua'}
-local first=nil
+local dirs={'Su-25A/Input/su-25','Su-25T/Input/su-25T','Su-27/Input/su-27','Su-27/Input/j-11a','Su-33/Input',
+    'MiG-29/Input/mig-29','MiG-29/Input/mig-29g','MiG-29/Input/mig-29c'}
+local tables={}
+for _,d in ipairs(dirs) do for _,k in ipairs({'keyboard','joystick'}) do
+    tables[#tables+1]='/SavedGames/InputCommands/'..d..'/'..k..'/default.lua'
+end end
+local first={}
 for _,rel in ipairs(tables) do
+    local group=rel:find('/Su-25A/',1,true) and 'Su-25A Phone' or 'FC3 Phone'
     local t=load(root..rel)
     local seen={}
     assert(type(t.keyCommands)=='table',rel)
@@ -25,13 +31,13 @@ for _,rel in ipairs(tables) do
                 if not wanted[c[k]] then errors[#errors+1]=rel..': unknown command '..c[k] end
             end
         end
-        if not c.name:find('^Su%-25A Phone: ') or c.category~='Su-25A Phone' then errors[#errors+1]=rel..': name/category '..c.name end
+        if c.name:sub(1,#group+2)~=group..': ' or c.category~=group then errors[#errors+1]=rel..': name/category '..c.name end
     end
     for id,name in pairs(wanted) do if not seen[id] then errors[#errors+1]=rel..': missing '..name..' '..id end end
     print(rel..': '..#t.keyCommands..' commands')
     local text=io.open(root..rel):read('*a')
-    if first and text~=first then errors[#errors+1]='keyboard and joystick tables differ' end
-    first=text
+    if first[group] and text~=first[group] then errors[#errors+1]=rel..': differs from the other '..group..' tables' end
+    first[group]=text
 end
 for _,e in ipairs(errors) do print('ERROR',e) end
 print(#errors==0 and 'PASS input tables' or 'FAIL input tables')

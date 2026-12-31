@@ -25,6 +25,6 @@ foreach ($root in @((Join-Path $dcsProfile 'Mods\tech\SU25A_PHONE'),(Join-Path $
     }
 }
 Rename-Item -LiteralPath $receiptPath -NewName ('uninstalled_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff') + '.json')
-Write-Host 'Removed Su-25A Phone Nav and restored the files present before this installer ran.'
+Write-Host 'Removed FC3 Phone Nav and restored the files present before this installer ran.'
 Write-Host 'Quaggles is a shared dependency and was retained. Personal bindings and logs were not removed.'
-Write-Host 'Your alignment file Config\SU25A_PHONE_calibration.lua was kept; delete it by hand if no longer needed.'
+Write-Host 'User settings and aircraft calibration files were kept.'

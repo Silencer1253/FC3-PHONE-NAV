@@ -2,7 +2,7 @@
 -- NAV page). Drawn after the map and before modes.lua, so the boxes and menus
 -- lie over it. The card at the top: direction arrow to the active point
 -- (relative to the track), the point, track / bearing or course and cross
--- track, the menu button (OK) at its right. The speed disc at the top left
+-- track, the menu button (OK) at cfg.menu_btn. The speed disc at the top left
 -- with the altitude under it (map screen only). The map orientation under the
 -- zoom buttons. ETE, distance and ETA are in the bottom bar (ui.lua).
 return function(L,cfg,opt)
